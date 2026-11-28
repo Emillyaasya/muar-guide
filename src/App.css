@@ -124,7 +124,7 @@ button { font-family: inherit; cursor: pointer; }
   position: relative;
   /* Gambar Light Theme (Roundabout Siang) */
   background: linear-gradient(180deg, rgba(15,51,36,0.4), rgba(15,51,36,0.6)),
-    url('light.jpg') center/cover no-repeat;
+    url('/light.jpg') center/cover no-repeat;
   color: #ffffff;
   padding: 6rem 1.5rem 5rem;
   transition: background-image 0.3s, background-color 0.3s;
