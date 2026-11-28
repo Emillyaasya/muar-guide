@@ -2,37 +2,44 @@ import React, { useState, useEffect } from 'react';
 import { allPlaces } from '../data/muarData';
 
 export default function TripPlanner({ onBack, t, isDark }) {
-  const [activeTab, setActiveTab] = useState('itinerary'); 
-  
+  const [activeTab, setActiveTab] = useState('itinerary');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [duration, setDuration] = useState(1); 
-  const [itineraryDays, setItineraryDays] = useState([[]]); 
+  const [duration, setDuration] = useState(1);
+  const [itineraryDays, setItineraryDays] = useState([[]]);
   const [draggedItem, setDraggedItem] = useState(null);
-  
+  const [dragOverDay, setDragOverDay] = useState(null);
+
   // State for which day's map is being viewed
   const [activeMapDay, setActiveMapDay] = useState(0);
 
   useEffect(() => {
-    const targetDays = Math.ceil(duration);
-    setItineraryDays(prev => {
+    const targetDays = Math.max(1, Math.ceil(duration));
+    setItineraryDays((prev) => {
       const newDays = [...prev];
       if (newDays.length < targetDays) {
         while (newDays.length < targetDays) newDays.push([]);
       } else if (newDays.length > targetDays) {
-        newDays.splice(targetDays);
+        const overflow = newDays.splice(targetDays).flat();
+        if (overflow.length > 0 && newDays.length > 0) {
+          newDays[newDays.length - 1] = [...newDays[newDays.length - 1], ...overflow];
+        }
       }
       return newDays;
     });
+    setActiveMapDay((prev) => Math.min(prev, targetDays - 1));
   }, [duration]);
 
   const togglePlace = (place) => {
-    const exists = itineraryDays.some(day => day.some(p => p.id === place.id));
+    const exists = itineraryDays.some((day) => day.some((p) => p.id === place.id));
     if (exists) {
-      const newItinerary = itineraryDays.map(day => day.filter(p => p.id !== place.id));
+      const newItinerary = itineraryDays.map((day) => day.filter((p) => p.id !== place.id));
       setItineraryDays(newItinerary);
     } else {
-      const newItinerary = [...itineraryDays];
-      newItinerary[0] = [...newItinerary[0], place];
+      const newItinerary = itineraryDays.map((day) => [...day]);
+      const targetIdx = Math.min(activeMapDay, newItinerary.length - 1);
+      newItinerary[targetIdx] = [...newItinerary[targetIdx], place];
       setItineraryDays(newItinerary);
     }
   };
@@ -40,35 +47,195 @@ export default function TripPlanner({ onBack, t, isDark }) {
   const handleDragStart = (e, place, dayIndex, itemIndex) => {
     setDraggedItem({ place, dayIndex, itemIndex });
     e.dataTransfer.effectAllowed = 'move';
+    try {
+      e.dataTransfer.setData('text/plain', String(place.id));
+    } catch (_) {}
   };
 
-  const handleDragOver = (e) => {
+  const handleDragOverDay = (e, dayIndex) => {
     e.preventDefault();
-  };
-
-  const handleDrop = (e, targetDayIndex, targetItemIndex = null) => {
-    e.preventDefault();
-    if (!draggedItem) return;
-    const newItinerary = itineraryDays.map(day => [...day]);
-    newItinerary[draggedItem.dayIndex].splice(draggedItem.itemIndex, 1);
-    if (targetItemIndex === null) {
-      newItinerary[targetDayIndex].push(draggedItem.place);
-    } else {
-      newItinerary[targetDayIndex].splice(targetItemIndex, 0, draggedItem.place);
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverDay !== dayIndex) {
+      setDragOverDay(dayIndex);
     }
+  };
+
+  const handleDropOnDay = (e, targetDayIndex, targetItemIndex = null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverDay(null);
+    if (!draggedItem) return;
+
+    const { dayIndex: fromDayIndex, itemIndex: fromItemIndex, place } = draggedItem;
+    const newItinerary = itineraryDays.map((day) => [...day]);
+
+    const [removed] = newItinerary[fromDayIndex].splice(fromItemIndex, 1);
+    const itemToInsert = removed || place;
+
+    if (targetItemIndex === null || targetItemIndex === undefined) {
+      newItinerary[targetDayIndex].push(itemToInsert);
+    } else {
+      const adjustedIndex =
+        fromDayIndex === targetDayIndex && fromItemIndex < targetItemIndex
+          ? Math.max(0, targetItemIndex - 1)
+          : targetItemIndex;
+      newItinerary[targetDayIndex].splice(adjustedIndex, 0, itemToInsert);
+    }
+
     setItineraryDays(newItinerary);
+    setActiveMapDay(targetDayIndex);
     setDraggedItem(null);
   };
 
-  const filteredPlaces = allPlaces.filter(place => 
-    place.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    place.category.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleDragEnd = () => {
+    setDraggedItem(null);
+    setDragOverDay(null);
+  };
+
+  const handleDownloadPdf = () => {
+    const hasAnyPlace = itineraryDays.some((day) => day.length > 0);
+    if (!hasAnyPlace) {
+      alert(
+        t.emptyItineraryAlert ||
+          'Please select at least one place in your itinerary before downloading.'
+      );
+      return;
+    }
+
+    const escapeHtml = (str = '') =>
+      String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const categoryLabel = (cat) => {
+      if (cat === 'accommodation') return 'Stay';
+      if (cat === 'food') return 'Food';
+      if (cat === 'entertainment') return 'Entertainment';
+      return 'Heritage & Attractions';
+    };
+
+    const daysHtml = itineraryDays
+      .map((dayPlaces, idx) => {
+        const dayHeading =
+          duration % 1 !== 0 && idx === itineraryDays.length - 1
+            ? `${t.halfDay || 'Half Day'} ${idx + 1}`
+            : `${t.day || 'Day'} ${idx + 1}`;
+
+        const itemsHtml =
+          dayPlaces.length > 0
+            ? `<ol style="margin: 8px 0 0 20px; padding: 0;">${dayPlaces
+                .map(
+                  (p) => `
+                  <li style="margin-bottom: 8px;">
+                    <strong>${escapeHtml(p.name)}</strong>
+                    <span style="color: #4a5560; font-size: 13px;"> — ${escapeHtml(
+                      categoryLabel(p.category)
+                    )}</span>
+                    ${
+                      p.mapQuery
+                        ? `<div style="color: #64748b; font-size: 12px;">${escapeHtml(
+                            p.mapQuery
+                          )}</div>`
+                        : ''
+                    }
+                  </li>`
+                )
+                .join('')}</ol>`
+            : `<p style="color: #64748b; font-style: italic; margin: 6px 0 0;">${escapeHtml(
+                t.restDay || 'Rest day / Free time'
+              )}</p>`;
+
+        return `
+          <div style="margin-bottom: 20px; padding: 14px 16px; border: 1px solid #d8e2dc; border-radius: 10px; background: #fafcfb;">
+            <h2 style="margin: 0 0 6px; font-size: 16px; color: #14512f; text-transform: uppercase; letter-spacing: 0.04em;">
+              ${escapeHtml(dayHeading)}
+            </h2>
+            ${itemsHtml}
+          </div>`;
+      })
+      .join('');
+
+    const printWin = window.open('', '_blank', 'width=820,height=900');
+    if (!printWin) {
+      alert('Please allow pop-ups in your browser to download the itinerary PDF.');
+      return;
+    }
+
+    printWin.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${escapeHtml(t.plannerTitle || 'Muar Trip Itinerary')}</title>
+          <style>
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+              color: #14181a;
+              padding: 32px;
+              max-width: 760px;
+              margin: 0 auto;
+            }
+            h1 {
+              margin: 0 0 6px;
+              color: #0f3324;
+              font-size: 26px;
+            }
+            .meta {
+              color: #4a5560;
+              font-size: 14px;
+              margin-bottom: 24px;
+              padding-bottom: 12px;
+              border-bottom: 2px solid #14512f;
+            }
+            @media print {
+              body { padding: 16px; }
+            }
+          </style>
+        </head>
+        <body>
+          <h1>${escapeHtml(t.plannerTitle || 'Muar Tour Assistance — Trip Itinerary')}</h1>
+          <div class="meta">
+            Duration: <strong>${duration} ${
+              duration === 1 ? t.day || 'Day' : t.days || 'Days'
+            }</strong>
+          </div>
+          ${daysHtml}
+          <script>
+            window.onload = function () {
+              setTimeout(function () {
+                window.print();
+              }, 200);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWin.document.close();
+  };
+
+  const filteredPlaces = allPlaces.filter((place) => {
+    if (selectedCategory === 'thingsToDo') {
+      if (place.category !== 'heritage' && place.category !== 'entertainment') return false;
+    } else if (selectedCategory !== 'all' && place.category !== selectedCategory) {
+      return false;
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      place.name.toLowerCase().includes(q) ||
+      place.category.toLowerCase().includes(q) ||
+      (place.tags || []).some((tag) => tag.toLowerCase().includes(q))
+    );
+  });
 
   // --- LOGIK UNTUK TRAVEL TIPS & CUSTOMS DINAMIK ---
   const allSelectedPlaces = itineraryDays.flat();
-  const hasHeritage = allSelectedPlaces.some(p => p.category === 'heritage');
-  const hasFood = allSelectedPlaces.some(p => p.category === 'food');
+  const hasHeritageOrActivity = allSelectedPlaces.some(
+    (p) => p.category === 'heritage' || p.category === 'entertainment'
+  );
+  const hasFood = allSelectedPlaces.some((p) => p.category === 'food');
 
   return (
     <div className="section" style={{ paddingTop: '2rem', paddingBottom: '4rem', minHeight: '80vh' }}>
@@ -85,16 +252,14 @@ export default function TripPlanner({ onBack, t, isDark }) {
 
       {/* --- BAHAGIAN 1: PLACES (SENTIASA NAMPAK) --- */}
       <div className="glass-panel" style={{ padding: '1.5rem', marginBottom: '1.5rem' }}>
-        
         {/* Header & Search */}
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          
-          <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center', flex: 1 }}>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center', flex: 1, flexWrap: 'wrap' }}>
             <h3 style={{ fontSize: '1.2rem', color: 'var(--green-800)', margin: 0 }}>{t.suggestedPlaces}</h3>
-            <div className="filter-search" style={{ flex: 1, maxWidth: '400px' }}>
+            <div className="filter-search" style={{ flex: 1, minWidth: '220px', maxWidth: '400px' }}>
               <span className="search-icon">🔍</span>
-              <input 
-                type="text" 
+              <input
+                type="text"
                 placeholder={t.searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -104,23 +269,58 @@ export default function TripPlanner({ onBack, t, isDark }) {
 
           {/* Butang Clear All */}
           {allSelectedPlaces.length > 0 && (
-            <button 
-              onClick={() => setItineraryDays([[]])} 
-              className="btn btn-outline" 
+            <button
+              onClick={() => setItineraryDays(itineraryDays.map(() => []))}
+              className="btn btn-outline"
               style={{ padding: '0.5rem 1rem', fontSize: '0.85rem', color: '#d9534f', borderColor: '#d9534f' }}
             >
-              🗑️ {t.clearAll || "Clear All"}
+              🗑️ {t.clearAll || 'Clear All'}
             </button>
           )}
         </div>
 
+        {/* Category Filter Buttons */}
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${selectedCategory === 'all' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setSelectedCategory('all')}
+          >
+            {t.catAll || 'All'}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${selectedCategory === 'accommodation' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setSelectedCategory('accommodation')}
+          >
+            🏨 {t.catStay || 'Stay'}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${selectedCategory === 'food' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setSelectedCategory('food')}
+          >
+            🍜 {t.catEat || 'Food'}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${selectedCategory === 'thingsToDo' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setSelectedCategory('thingsToDo')}
+          >
+            🏛️ {t.catThingsToDo || 'Things to Do'}
+          </button>
+        </div>
+
         {/* Senarai Tempat */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem', maxHeight: '300px', overflowY: 'auto', paddingRight: '0.5rem' }}>
-          {filteredPlaces.map(place => (
-            <div key={place.id} className={`planner-place ${itineraryDays.some(day => day.some(p => p.id === place.id)) ? 'selected' : ''}`}>
-              <input 
-                type="checkbox" 
-                checked={itineraryDays.some(day => day.some(p => p.id === place.id))}
+          {filteredPlaces.map((place) => (
+            <div
+              key={place.id}
+              className={`planner-place ${itineraryDays.some((day) => day.some((p) => p.id === place.id)) ? 'selected' : ''}`}
+            >
+              <input
+                type="checkbox"
+                checked={itineraryDays.some((day) => day.some((p) => p.id === place.id))}
                 onChange={() => togglePlace(place)}
                 style={{ width: '20px', height: '20px', cursor: 'pointer', accentColor: 'var(--green-800)' }}
               />
@@ -144,7 +344,7 @@ export default function TripPlanner({ onBack, t, isDark }) {
 
       {/* --- TAB NAVIGATION --- */}
       <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
-        {['itinerary', 'tips', 'customs'].map(tab => (
+        {['itinerary', 'tips', 'customs'].map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -160,44 +360,149 @@ export default function TripPlanner({ onBack, t, isDark }) {
         {/* TAB 1: ITINERARY & MAP */}
         {activeTab === 'itinerary' && (
           <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-            <div className="planner-panel" style={{ flex: '1 1 400px', padding: '1.5rem' }}>
+            <div className="planner-panel" style={{ flex: '1 1 420px', padding: '1.5rem' }}>
               <div className="planner-duration">
                 <h3 style={{ fontFamily: 'Playfair Display, serif', fontSize: '1.2rem' }}>{t.tripDuration}</h3>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <button className="planner-step" onClick={() => setDuration(Math.max(1, duration - 1))}> - </button>
-                  <span style={{ fontWeight: 'bold', minWidth: '80px', textAlign: 'center', fontSize: '1.1rem' }}>{duration} {duration === 1 ? t.day : t.days}</span>
-                  <button className="planner-step" onClick={() => setDuration(duration + 1)}> + </button>
+                  <button
+                    type="button"
+                    className="planner-step"
+                    onClick={() => setDuration((d) => Math.max(1, d - 1))}
+                  >
+                    -
+                  </button>
+                  <span style={{ fontWeight: 'bold', minWidth: '80px', textAlign: 'center', fontSize: '1.1rem' }}>
+                    {duration} {duration === 1 ? t.day : t.days}
+                  </span>
+                  <button
+                    type="button"
+                    className="planner-step"
+                    onClick={() => setDuration((d) => d + 1)}
+                  >
+                    +
+                  </button>
                 </div>
               </div>
 
-              <div className="planner-days">
-                {itineraryDays.map((dayPlaces, dayIndex) => (
-                  <div key={dayIndex} style={{ marginBottom: '2rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid rgba(255,255,255,0.22)', paddingBottom: '0.5rem' }}>
-                      <h4 style={{ fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#f3dca4' }}>
-                        {duration % 1 !== 0 && dayIndex === itineraryDays.length - 1 ? `${t.halfDay} ${dayIndex + 1}` : `${t.day} ${dayIndex + 1}`}
-                      </h4>
-                      {dayPlaces.length === 0 && <span style={{ fontSize: '0.75rem', opacity: 0.5 }}>{t.restDay}</span>}
+              <div
+                className="planner-days"
+                style={{
+                  maxHeight: '520px',
+                  overflowY: 'auto',
+                }}
+              >
+                {itineraryDays.map((dayPlaces, dayIndex) => {
+                  const isOver = dragOverDay === dayIndex;
+                  return (
+                    <div
+                      key={dayIndex}
+                      onDragOver={(e) => handleDragOverDay(e, dayIndex)}
+                      onDragLeave={() => setDragOverDay(null)}
+                      onDrop={(e) => handleDropOnDay(e, dayIndex)}
+                      style={{
+                        marginBottom: dayIndex < itineraryDays.length - 1 ? '1.75rem' : 0,
+                        padding: '0.5rem',
+                        borderRadius: '12px',
+                        background: isOver ? 'rgba(243, 220, 164, 0.14)' : 'transparent',
+                        outline: isOver ? '1.5px dashed #f3dca4' : 'none',
+                        transition: 'background 0.2s ease',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          marginBottom: '0.85rem',
+                          borderBottom: '1px solid rgba(255,255,255,0.22)',
+                          paddingBottom: '0.45rem',
+                        }}
+                      >
+                        <h4
+                          style={{
+                            fontSize: '0.9rem',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                            color: '#f3dca4',
+                            margin: 0,
+                          }}
+                        >
+                          {duration % 1 !== 0 && dayIndex === itineraryDays.length - 1
+                            ? `${t.halfDay} ${dayIndex + 1}`
+                            : `${t.day} ${dayIndex + 1}`}
+                        </h4>
+                        {dayPlaces.length === 0 && (
+                          <span style={{ fontSize: '0.75rem', opacity: 0.65 }}>
+                            {t.restDay}
+                          </span>
+                        )}
+                      </div>
+
+                      <ul
+                        style={{
+                          listStyle: 'none',
+                          padding: 0,
+                          margin: 0,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.65rem',
+                          minHeight: '85px',
+                        }}
+                      >
+                        {dayPlaces.map((place, itemIndex) => (
+                          <li
+                            key={place.id}
+                            draggable
+                            onDragStart={(e) => handleDragStart(e, place, dayIndex, itemIndex)}
+                            onDragOver={(e) => handleDragOverDay(e, dayIndex)}
+                            onDrop={(e) => handleDropOnDay(e, dayIndex, itemIndex)}
+                            onDragEnd={handleDragEnd}
+                            className="planner-item"
+                            style={{
+                              opacity: draggedItem?.place.id === place.id ? 0.5 : 1,
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '2px',
+                                color: 'rgba(255,255,255,0.45)',
+                              }}
+                            >
+                              <span style={{ fontSize: '1.2rem', lineHeight: '1' }}>⋮⋮</span>
+                            </div>
+                            <div style={{ flex: 1 }}>
+                              <strong style={{ display: 'block', fontWeight: '500' }}>
+                                {place.name}
+                              </strong>
+                              <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>
+                                {place.category === 'accommodation'
+                                  ? '🏨'
+                                  : place.category === 'food'
+                                  ? '🍜'
+                                  : place.category === 'entertainment'
+                                  ? '🎬'
+                                  : '🏛️'}
+                              </span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul onDragOver={handleDragOver} onDrop={(e) => handleDrop(e, dayIndex)} style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem', minHeight: '50px' }}>
-                      {dayPlaces.map((place, itemIndex) => (
-                        <li key={place.id} draggable onDragStart={(e) => handleDragStart(e, place, dayIndex, itemIndex)} onDragOver={handleDragOver} onDrop={(e) => handleDrop(e, dayIndex, itemIndex)} className="planner-item" style={{ opacity: draggedItem?.place.id === place.id ? 0.5 : 1 }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', color: 'rgba(255,255,255,0.4)' }}><span style={{ fontSize: '1.2rem', lineHeight: '1' }}>⋮⋮</span></div>
-                          <div style={{ flex: 1 }}><strong style={{ display: 'block', fontWeight: '500' }}>{place.name}</strong><span style={{ fontSize: '0.75rem', opacity: 0.7 }}>{place.category === 'accommodation' ? '🏨' : place.category === 'food' ? '🍜' : place.category === 'entertainment' ? '🎬' : '🏛️'}</span></div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
-              <button className="btn planner-download">{t.downloadPdf}</button>
+
+              <button type="button" className="btn planner-download" onClick={handleDownloadPdf}>
+                {t.downloadPdf}
+              </button>
             </div>
 
             {/* PETA DENGAN SMART START/END LOGIC */}
             <div style={{ flex: '1 1 400px', position: 'sticky', top: '100px' }}>
-              {itineraryDays.some(day => day.length > 0) ? (
+              {itineraryDays.some((day) => day.length > 0) ? (
                 <div className="glass-panel" style={{ padding: '1rem' }}>
-                  
                   {/* Butang Pilihan Hari */}
                   <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', marginBottom: '1rem', paddingBottom: '0.5rem' }}>
                     {itineraryDays.map((dayPlaces, index) => {
@@ -217,37 +522,37 @@ export default function TripPlanner({ onBack, t, isDark }) {
 
                   {/* Peta Dinamik */}
                   <div style={{ width: '100%', height: '450px', borderRadius: '16px', overflow: 'hidden' }}>
-                    <iframe 
-                      title="Google Maps Route" 
-                      width="100%" 
-                      height="100%" 
-                      frameBorder="0" 
-                      style={{ border: 0 }} 
+                    <iframe
+                      title="Google Maps Route"
+                      width="100%"
+                      height="100%"
+                      frameBorder="0"
+                      style={{ border: 0 }}
                       src={`https://maps.google.com/maps?q=${
                         (() => {
                           const currentDayPlaces = itineraryDays[activeMapDay] || [];
-                          const hotelToday = currentDayPlaces.find(p => p.category === 'accommodation');
-                          
+                          const hotelToday = currentDayPlaces.find((p) => p.category === 'accommodation');
+
                           let startHotel = null;
                           for (let i = activeMapDay - 1; i >= 0; i--) {
-                            const pastHotel = itineraryDays[i]?.find(p => p.category === 'accommodation');
+                            const pastHotel = itineraryDays[i]?.find((p) => p.category === 'accommodation');
                             if (pastHotel) {
                               startHotel = pastHotel;
                               break;
                             }
                           }
-                          
+
                           if (!startHotel && hotelToday) {
                             startHotel = hotelToday;
                           }
 
                           const routeParts = [];
-                          
+
                           if (startHotel) {
                             routeParts.push(encodeURIComponent(startHotel.mapQuery));
                           }
 
-                          currentDayPlaces.forEach(p => {
+                          currentDayPlaces.forEach((p) => {
                             if (p.category === 'accommodation') return;
                             routeParts.push(encodeURIComponent(p.mapQuery));
                           });
@@ -257,14 +562,13 @@ export default function TripPlanner({ onBack, t, isDark }) {
                           } else if (startHotel) {
                             routeParts.push(encodeURIComponent(startHotel.mapQuery));
                           }
-                          
+
                           return routeParts.join('+to:');
                         })()
-                      }&output=embed`} 
+                      }&output=embed`}
                       allowFullScreen
                     ></iframe>
                   </div>
-
                 </div>
               ) : (
                 <div className="glass-panel" style={{ padding: '2rem', borderStyle: 'dashed', textAlign: 'center', color: 'var(--ink-soft)' }}>
@@ -281,7 +585,7 @@ export default function TripPlanner({ onBack, t, isDark }) {
           <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'left' }}>
             <h2 className="section-title" style={{ textAlign: 'center', marginBottom: '0.5rem' }}>{t.tipsTitle}</h2>
             <p style={{ textAlign: 'center', color: 'var(--ink-soft)', marginBottom: '2rem' }}>{t.tipsSub}</p>
-            
+
             <div className="glass-panel" style={{ padding: '1.5rem', marginBottom: '1rem' }}>
               <h3 style={{ color: 'var(--green-800)', marginBottom: '0.5rem' }}>☀️ {t.tipsWeather}</h3>
               <p>{t.tipsWeatherDesc}</p>
@@ -296,8 +600,8 @@ export default function TripPlanner({ onBack, t, isDark }) {
 
             {hasFood && (
               <div className="glass-panel" style={{ padding: '1.5rem' }}>
-                <h3 style={{ color: 'var(--green-800)', marginBottom: '0.5rem' }}>🍜 {t.tipsFoodTitle || "Foodie Tips"}</h3>
-                <p>{t.tipsFoodDesc || "Since you have food spots in your itinerary, try to visit during off-peak hours to avoid long queues."}</p>
+                <h3 style={{ color: 'var(--green-800)', marginBottom: '0.5rem' }}>🍜 {t.tipsFoodTitle || 'Foodie Tips'}</h3>
+                <p>{t.tipsFoodDesc || 'Since you have food spots in your itinerary, try to visit during off-peak hours to avoid long queues.'}</p>
               </div>
             )}
           </div>
@@ -308,13 +612,13 @@ export default function TripPlanner({ onBack, t, isDark }) {
           <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'left' }}>
             <h2 className="section-title" style={{ textAlign: 'center', marginBottom: '0.5rem' }}>{t.customsTitle}</h2>
             <p style={{ textAlign: 'center', color: 'var(--ink-soft)', marginBottom: '2rem' }}>{t.customsSub}</p>
-            
+
             <div className="glass-panel" style={{ padding: '1.5rem', marginBottom: '1rem' }}>
               <h3 style={{ color: 'var(--green-800)', marginBottom: '0.5rem' }}>🤝 {t.customsGreeting}</h3>
               <p>{t.customsGreetingDesc}</p>
             </div>
 
-            {hasHeritage && (
+            {hasHeritageOrActivity && (
               <div className="glass-panel" style={{ padding: '1.5rem' }}>
                 <h3 style={{ color: 'var(--green-800)', marginBottom: '0.5rem' }}>👕 {t.customsDress}</h3>
                 <p>{t.customsDressDesc}</p>
@@ -323,7 +627,6 @@ export default function TripPlanner({ onBack, t, isDark }) {
           </div>
         )}
       </div>
-
     </div>
   );
 }

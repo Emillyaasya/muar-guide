@@ -201,7 +201,8 @@ const FAQ = {
   ],
 };
 
-const FORM_URL = 'https://formspree.io/f/xaeoobwq'; // Formspree: Muar Assistance Update
+const APPS_SCRIPT_URL =
+  'https://script.google.com/macros/s/AKfycbzb03TfVcOFvDozjI_PAD9ZAjffE_Ku20t98AZCwKJlNiaw7YNWqE6Sb67igFDFVj7X/exec';
 
 export function FaqGalleryNewsletter({ onOpen, lang = 'en' }) {
   const x = TXT[lang] || TXT.en;
@@ -212,16 +213,21 @@ export function FaqGalleryNewsletter({ onOpen, lang = 'en' }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail) return;
     setStatus('sending');
     try {
-      const res = await fetch(FORM_URL, {
+      await fetch(APPS_SCRIPT_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ email }),
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'subscribe',
+          email: cleanEmail,
+        }),
       });
-      if (res.ok) { setStatus('done'); setEmail(''); }
-      else setStatus('error');
+      setStatus('done');
+      setEmail('');
     } catch {
       setStatus('error');
     }
@@ -266,7 +272,14 @@ export function FaqGalleryNewsletter({ onOpen, lang = 'en' }) {
           ) : (
             <>
               <div className="newsletter-row">
-                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={x.nlPlace} />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={status === 'sending'}
+                  placeholder={x.nlPlace}
+                />
                 <button type="submit" className="btn btn-primary" disabled={status === 'sending'}>
                   {status === 'sending' ? '…' : x.nlBtn}
                 </button>

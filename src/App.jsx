@@ -1,14 +1,14 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import Navbar from './components/Navbar';
 import PageNav from './components/PageNav';
 import Hero from './components/Hero';
 import PlaceCard from './components/PlaceCard';
 import PlaceModal from './components/PlaceModal';
 import Footer from './components/Footer';
-import TripPlanner from './components/TripPlanner'; 
+import TripPlanner from './components/TripPlanner';
 import Contact from './components/Contact';
 import BackToTop from './components/BackToTop';
-import VideoIntro from './components/VideoIntro'; // CHANGED: Import VideoIntro animation
+import VideoIntro from './components/VideoIntro';
 import { Categories, Highlights, EventsAndTravel, FaqGalleryNewsletter } from './components/MoreSections';
 import { allPlaces } from './data/muarData';
 import { translations } from './data/translations';
@@ -17,8 +17,8 @@ import './App.css';
 export default function App() {
   const [selected, setSelected] = useState(null);
   // pages: home | explore | planner | guide | about | contact
-  const [view, setView] = useState('home'); 
-  
+  const [view, setView] = useState('home');
+
   // Intro plays on every page load AND every time the visitor comes back to this tab.
   const [showIntro, setShowIntro] = useState(true);
   const [introRun, setIntroRun] = useState(0);
@@ -26,10 +26,14 @@ export default function App() {
   // State Tema, Bahasa & Tapisan
   const [isDark, setIsDark] = useState(false);
   const [lang, setLang] = useState('en');
-  const [category, setCategory] = useState('all'); 
+  const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
 
   const t = translations[lang];
+
+  const handleIntroComplete = useCallback(() => {
+    setShowIntro(false);
+  }, []);
 
   useEffect(() => {
     if (isDark) {
@@ -67,7 +71,10 @@ export default function App() {
   useEffect(() => {
     const onClick = (e) => {
       const a = e.target.closest && e.target.closest('a[href="#explore"]');
-      if (a) { e.preventDefault(); setView('explore'); }
+      if (a) {
+        e.preventDefault();
+        setView('explore');
+      }
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
@@ -77,12 +84,21 @@ export default function App() {
   useEffect(() => {
     const els = document.querySelectorAll('.section');
     if (!('IntersectionObserver' in window)) return;
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-      });
-    }, { threshold: 0.08 });
-    els.forEach((el) => { el.classList.add('reveal'); io.observe(el); });
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add('in');
+            io.unobserve(e.target);
+          }
+        });
+      },
+      { threshold: 0.08 }
+    );
+    els.forEach((el) => {
+      el.classList.add('reveal');
+      io.observe(el);
+    });
     return () => io.disconnect();
   }, [view]);
 
@@ -90,7 +106,11 @@ export default function App() {
   const filteredPlaces = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allPlaces.filter((place) => {
-      if (category !== 'all' && place.category !== category) return false;
+      if (category === 'thingsToDo') {
+        if (place.category !== 'heritage' && place.category !== 'entertainment') return false;
+      } else if (category !== 'all' && place.category !== category) {
+        return false;
+      }
       if (!q) return true;
       return (
         place.name.toLowerCase().includes(q) ||
@@ -100,22 +120,27 @@ export default function App() {
   }, [category, query]);
 
   const goExplore = (cat) => {
-    setCategory(cat);
+    if (cat === 'heritage' || cat === 'entertainment') {
+      setCategory('thingsToDo');
+    } else {
+      setCategory(cat);
+    }
     setView('explore');
   };
 
   return (
     <div className="app">
-      
-      {/* CHANGED: Use VideoIntro instead of PanglimaIntro */}
-      {showIntro && <VideoIntro key={introRun} onComplete={() => setShowIntro(false)} />}
+      {showIntro && <VideoIntro key={introRun} onComplete={handleIntroComplete} />}
 
-      {/* The rest of the website */}
-      <Navbar 
-        onContact={() => setView('contact')} 
+      <Navbar
+        onContact={() => setView('contact')}
         onNavigate={setView}
-        onSearch={(q) => { setQuery(q); setCategory('all'); setView('explore'); }}
-        isContactPage={view === 'contact'} 
+        onSearch={(q) => {
+          setQuery(q);
+          setCategory('all');
+          setView('explore');
+        }}
+        isContactPage={view === 'contact'}
         t={t}
         isDark={isDark}
         toggleTheme={() => setIsDark(!isDark)}
@@ -125,7 +150,7 @@ export default function App() {
 
       <PageNav view={view} setView={setView} lang={lang} />
 
-      {view === 'contact' && <Contact onBack={() => setView('home')} t={t} />}
+      {view === 'contact' && <Contact onBack={() => setView('home')} t={t} isDark={isDark} />}
 
       {view === 'planner' && <TripPlanner onBack={() => setView('home')} t={t} isDark={isDark} />}
 
@@ -164,20 +189,29 @@ export default function App() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '2.5rem' }}>
-            <button className={`btn ${category === 'all' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setCategory('all')}>
-              {t.catAll || "All"}
+            <button
+              className={`btn ${category === 'all' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setCategory('all')}
+            >
+              {t.catAll || 'All'}
             </button>
-            <button className={`btn ${category === 'accommodation' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setCategory('accommodation')}>
+            <button
+              className={`btn ${category === 'accommodation' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setCategory('accommodation')}
+            >
               🏨 {t.catStay}
             </button>
-            <button className={`btn ${category === 'food' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setCategory('food')}>
+            <button
+              className={`btn ${category === 'food' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setCategory('food')}
+            >
               🍜 {t.catEat}
             </button>
-            <button className={`btn ${category === 'heritage' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setCategory('heritage')}>
-              🏛️ {t.catVisit}
-            </button>
-            <button className={`btn ${category === 'entertainment' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setCategory('entertainment')}>
-              🎬 {t.catEntertainment || "Entertainment"}
+            <button
+              className={`btn ${category === 'thingsToDo' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setCategory('thingsToDo')}
+            >
+              🏛️ {lang === 'my' ? 'Aktiviti Menarik' : 'Things to Do'}
             </button>
           </div>
 
@@ -189,7 +223,7 @@ export default function App() {
             ) : (
               <div style={{ textAlign: 'center', width: '100%', padding: '3rem', gridColumn: '1 / -1', color: 'var(--ink-soft)' }}>
                 <h3 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>Coming Soon! 🚧</h3>
-                <p>{t.comingSoon || "We are still curating the best spots in Muar. Check back later!"}</p>
+                <p>{t.comingSoon || 'We are still curating the best spots in Muar. Check back later!'}</p>
               </div>
             )}
           </div>
@@ -229,12 +263,12 @@ export default function App() {
         </>
       )}
 
-      <Footer 
-        t={t} 
-        onNavigate={(page) => setView(page)} 
-        onFilter={(cat) => goExplore(cat)} 
+      <Footer
+        t={t}
+        onNavigate={(page) => setView(page)}
+        onFilter={(cat) => goExplore(cat)}
       />
-      
+
       <PlaceModal place={selected} onClose={() => setSelected(null)} t={t} />
       <BackToTop />
     </div>

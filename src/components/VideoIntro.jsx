@@ -4,22 +4,26 @@ export default function VideoIntro({ onComplete }) {
   const [isFading, setIsFading] = useState(false);
   const videoRef = useRef(null);
 
+  const PLAYBACK_SPEED = 1.75; // Faster video playback
+  const FADE_DURATION_MS = 500; // Fast fade-out transition (0.5s)
+
   useEffect(() => {
     if (videoRef.current) {
-      // SET KELAJUAN VIDEO DI SINI (0.5 = separuh laju, 0.25 = sangat laju sikit)
-      videoRef.current.playbackRate = 0.5; 
+      videoRef.current.playbackRate = PLAYBACK_SPEED;
 
-      videoRef.current.play().catch(e => {
-        console.log("Auto-play was prevented:", e);
-        setTimeout(onComplete, 1000); 
+      videoRef.current.play().catch((e) => {
+        console.log('Auto-play was prevented:', e);
+        setTimeout(onComplete, 400);
       });
     }
   }, [onComplete]);
 
   const handleVideoEnd = () => {
+    if (isFading) return;
     setIsFading(true);
-    // Wait 3 seconds for the slower fade animation to finish
-    setTimeout(onComplete, 3000);
+    setTimeout(() => {
+      onComplete?.();
+    }, FADE_DURATION_MS);
   };
 
   return (
@@ -33,8 +37,7 @@ export default function VideoIntro({ onComplete }) {
         alignItems: 'center',
         justifyContent: 'center',
         opacity: isFading ? 0 : 1,
-        boxShadow: isFading ? 'inset 0 0 300px 100px rgba(0,0,0,1)' : 'none',
-        transition: 'opacity 3s ease-in-out, box-shadow 3s ease-in-out',
+        transition: `opacity ${FADE_DURATION_MS}ms ease-out`,
         pointerEvents: isFading ? 'none' : 'auto',
       }}
     >
@@ -44,8 +47,11 @@ export default function VideoIntro({ onComplete }) {
         onEnded={handleVideoEnd}
         muted
         playsInline
-        // TAMBAH BARIS INI UNTUK PASTIKAN KELAJUAN KEKAL
-        onCanPlay={() => { if(videoRef.current) videoRef.current.playbackRate = 0.5; }}
+        onCanPlay={() => {
+          if (videoRef.current) {
+            videoRef.current.playbackRate = PLAYBACK_SPEED;
+          }
+        }}
         style={{
           width: '100%',
           height: '100%',
@@ -53,18 +59,6 @@ export default function VideoIntro({ onComplete }) {
           position: 'absolute',
         }}
       />
-      
-      {isFading && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            backgroundColor: 'rgba(15, 51, 36, 0.9)',
-            zIndex: 1,
-            animation: 'fadeInDark 3s ease-in-out forwards',
-          }}
-        />
-      )}
 
       {!isFading && (
         <button
@@ -81,19 +75,12 @@ export default function VideoIntro({ onComplete }) {
             borderRadius: '8px',
             cursor: 'pointer',
             fontWeight: 'bold',
-            backdropFilter: 'blur(4px)'
+            backdropFilter: 'blur(4px)',
           }}
         >
           Skip Intro →
         </button>
       )}
-
-      <style>{`
-        @keyframes fadeInDark {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-      `}</style>
     </div>
   );
 }

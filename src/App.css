@@ -124,7 +124,7 @@ button { font-family: inherit; cursor: pointer; }
   position: relative;
   /* Gambar Light Theme (Roundabout Siang) */
   background: linear-gradient(180deg, rgba(15,51,36,0.4), rgba(15,51,36,0.6)),
-    url('https://visitjohor2026.my/wp-content/uploads/2025/11/5794555699_8a86498401_b.jpg') center/cover no-repeat;
+    url('light.jpg') center/cover no-repeat;
   color: #ffffff;
   padding: 6rem 1.5rem 5rem;
   transition: background-image 0.3s, background-color 0.3s;
@@ -274,7 +274,7 @@ body.dark-theme {
 /* Gambar Dark Theme (Roundabout Malam) */
 body.dark-theme .hero {
   background: linear-gradient(180deg, rgba(11, 19, 43, 0.4), rgba(11, 19, 43, 0.6)),
-    url('https://visitjohor2026.my/wp-content/uploads/2025/12/Dataran-Tanjung-Emas-Night-6-scaled.jpg') center/cover no-repeat;
+    url('/dark.webp') center/cover no-repeat;
 }
 
 /* Tambahan untuk pastikan biru gelap nampak cantik */

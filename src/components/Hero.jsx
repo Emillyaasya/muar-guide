@@ -1,4 +1,31 @@
+import { useMemo } from 'react';
+import { allPlaces } from '../data/muarData';
+
 export default function Hero({ onPlanTrip, t }) {
+  const { categoryCount, sourceDisplay } = useMemo(() => {
+    const groups = new Set(
+      allPlaces
+        .map((p) => p.category)
+        .filter(Boolean)
+        .map((cat) =>
+          cat === 'heritage' || cat === 'entertainment' ? 'thingsToDo' : cat
+        )
+    );
+
+    const uniqueSources = new Set(
+      allPlaces
+        .map((p) => (typeof p.source === 'string' ? p.source.trim() : p.source?.url || p.source?.name))
+        .filter(Boolean)
+    );
+
+    return {
+      categoryCount: groups.size || 3,
+      sourceDisplay:
+        t.statsSourcesCount ??
+        (uniqueSources.size > 0 ? String(uniqueSources.size) : '5+'),
+    };
+  }, [t.statsSourcesCount]);
+
   return (
     <section className="hero">
       <div className="hero-inner">
@@ -11,8 +38,8 @@ export default function Hero({ onPlanTrip, t }) {
         </p>
         <div className="hero-actions">
           <a href="#explore" className="btn btn-primary">{t.heroBtnExplore}</a>
-          <button 
-            className="btn btn-ghost" 
+          <button
+            className="btn btn-ghost"
             onClick={onPlanTrip}
             style={{ cursor: 'pointer', border: '1.5px solid rgba(255,255,255,0.4)' }}
           >
@@ -20,9 +47,9 @@ export default function Hero({ onPlanTrip, t }) {
           </button>
         </div>
         <div className="hero-stats">
-          <div><strong>3</strong><span>{t.statsCat}</span></div>
-          <div><strong>19</strong><span>{t.statsPlaces}</span></div>
-          <div><strong>5+</strong><span>{t.statsSources}</span></div>
+          <div><strong>{categoryCount}</strong><span>{t.statsCat}</span></div>
+          <div><strong>{allPlaces.length}</strong><span>{t.statsPlaces}</span></div>
+          <div><strong>{sourceDisplay}</strong><span>{t.statsSources}</span></div>
         </div>
       </div>
     </section>
