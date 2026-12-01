@@ -491,30 +491,10 @@ export const heritage = [
     source: "Malaysia Traveller – Muar Walking Tour",
     sourceUrl: "https://www.malaysia-traveller.com/muar-walking-tour.html",
     mapQuery: "Bangunan Sultan Abu Bakar Muar"
-  }
-];
-
-export const entertainment = [
-  {
-    id: "e1",
-    category: "entertainment",
-    name: "Don Hu Jurassic Garden",
-    rating: null,
-    ratingMax: null,
-    ratingLabel: null,
-    reviewCount: null,
-    priceRange: "Free entry, rides extra",
-    location: "Pintasan Muar, Kampung Sabak Aur",
-    tags: ["Dinosaurs", "Family", "Kids"],
-    image: "",
-    note: "Small dinosaur-themed park with life-size sculptures. Free entry, with paid rides of about RM10 each. Best for children under 12.",
-    source: "Malaysia Uncovered – Things to Do in Muar",
-    sourceUrl: "https://malaysiauncovered.com/things-to-do-in-muar/",
-    mapQuery: "Don Hu Jurassic Garden Muar"
   },
   {
     id: "e2",
-    category: "entertainment",
+    category: "heritage",
     name: "Muar River Cruise",
     rating: null,
     ratingMax: null,
@@ -531,7 +511,7 @@ export const entertainment = [
   },
   {
     id: "e3",
-    category: "entertainment",
+    category: "heritage",
     name: "Wetex Parade Shopping Centre",
     rating: null,
     ratingMax: null,
@@ -551,8 +531,7 @@ export const entertainment = [
 export const categories = [
   { key: "accommodation", label: "Stays", icon: "🏨" },
   { key: "food", label: "Eat & Drink", icon: "🍜" },
-  { key: "heritage", label: "Things to Do", icon: "🏛️" },
-  { key: "entertainment", label: "Entertainment", icon: "🎬" }
+  { key: "heritage", label: "Things to Do", icon: "🏛️" }
 ];
 
-export const allPlaces = [...accommodations, ...food, ...heritage, ...entertainment];
+export const allPlaces = [...accommodations, ...food, ...heritage];

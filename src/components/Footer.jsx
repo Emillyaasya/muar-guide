@@ -22,9 +22,6 @@ export default function Footer({ t, onNavigate, onFilter }) {
             <li style={{ cursor: 'pointer' }} onClick={() => { onNavigate('home'); onFilter('heritage'); window.scrollTo(0, 600); }}>
               {t.footerHeritage}
             </li>
-            <li style={{ cursor: 'pointer' }} onClick={() => { onNavigate('home'); onFilter('entertainment'); window.scrollTo(0, 600); }}>
-              {t.footerGettingAround}
-            </li>
           </ul>
         </div>
         

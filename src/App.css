@@ -122,7 +122,6 @@ button { font-family: inherit; cursor: pointer; }
 /* Hero */
 .hero {
   position: relative;
-  /* Gambar Light Theme (Roundabout Siang) */
   background: linear-gradient(180deg, rgba(15,51,36,0.4), rgba(15,51,36,0.6)),
     url('/light.jpg') center/cover no-repeat;
   color: #ffffff;
@@ -271,18 +270,16 @@ body.dark-theme {
   --green-800: #4A7BB7;
 }
 
-/* Gambar Dark Theme (Roundabout Malam) */
 body.dark-theme .hero {
   background: linear-gradient(180deg, rgba(11, 19, 43, 0.4), rgba(11, 19, 43, 0.6)),
     url('/dark.webp') center/cover no-repeat;
 }
 
-/* Tambahan untuk pastikan biru gelap nampak cantik */
 body.dark-theme .place-card,
 body.dark-theme .feature,
 body.dark-theme .modal {
-  background: #0F1C3F; 
-  border-color: #1C315E; 
+  background: #0F1C3F;
+  border-color: #1C315E;
 }
 
 body.dark-theme .navbar {
@@ -333,9 +330,9 @@ body.dark-theme .segmented-control button + button {
   border-left: 1.5px solid #1C315E;
 }
 
-body.dark-theme .modal-close { 
-  background: #1C315E; 
-  color: #FFFFFF; 
+body.dark-theme .modal-close {
+  background: #1C315E;
+  color: #FFFFFF;
 }
 
 body.dark-theme .nav-cta,
@@ -351,12 +348,12 @@ body.dark-theme .place-card-meta,
 body.dark-theme .place-card-note,
 body.dark-theme .modal-meta,
 body.dark-theme .modal-note {
-  color: #E2E8F0; 
+  color: #E2E8F0;
 }
 
-body.dark-theme .btn-outline { 
-  color: #FFFFFF; 
-  border-color: #4A7BB7; 
+body.dark-theme .btn-outline {
+  color: #FFFFFF;
+  border-color: #4A7BB7;
 }
 body.dark-theme .btn-outline:hover {
   background: #1C315E;
@@ -368,7 +365,7 @@ body.dark-theme .tag {
 }
 
 body.dark-theme .footer {
-  background: #0F1C3F; 
+  background: #0F1C3F;
   border-top: 1px solid #1C315E;
 }
 
@@ -376,7 +373,6 @@ body.dark-theme .footer-bottom {
   border-top: 1px solid #1C315E;
 }
 
-/* Tukar warna teks navbar jadi putih dalam Dark Mode */
 body.dark-theme .brand-text {
   color: #ffffff !important;
 }
@@ -394,6 +390,7 @@ body.dark-theme .brand-text {
   .modal-body { padding: 1.25rem; }
   .section { padding: 2.5rem 1.25rem; }
 }
+
 /* =====================================================================
    LIQUID GLASS THEME  (added on top of the original styles)
    ===================================================================== */
@@ -414,7 +411,6 @@ body.dark-theme {
   --g-hi:        inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(255,255,255,0.05);
 }
 
-/* White page background (light mode) */
 body {
   background-color: #ffffff;
   background-image: none;
@@ -428,7 +424,6 @@ body.dark-theme {
   background-attachment: fixed;
 }
 
-/* ---- Glass surfaces ---- */
 body .place-card, body.dark-theme .place-card,
 body .feature,    body.dark-theme .feature,
 body .modal,      body.dark-theme .modal,
@@ -442,7 +437,6 @@ body .modal-source, body.dark-theme .modal-source {
 }
 body .modal, body.dark-theme .modal { background: var(--g-bg-strong); border-radius: 24px; }
 
-/* Cards: sheen + springy hover */
 .place-card, .feature {
   position: relative;
   border-radius: 22px;
@@ -462,7 +456,6 @@ body.dark-theme .place-card::after, body.dark-theme .feature::after {
 .place-card-image { border-radius: 16px; margin: 8px 8px 0; }
 .place-card-cat { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); background: rgba(255,255,255,0.7); }
 
-/* ---- Navbar: floating glass bar ---- */
 body .navbar, body.dark-theme .navbar {
   top: 10px;
   max-width: 1240px;
@@ -476,7 +469,6 @@ body .navbar, body.dark-theme .navbar {
 }
 .navbar-inner { padding: 0.65rem 1.4rem; }
 
-/* ---- Buttons & segmented controls ---- */
 .btn { transition: transform .3s var(--spring), background .2s, box-shadow .2s; }
 .btn:hover  { transform: translateY(-2px) scale(1.05); }
 .btn:active { transform: scale(0.96); }
@@ -503,17 +495,14 @@ body .segmented-control, body.dark-theme .segmented-control {
 }
 .segmented-control button + button { border-left: 1px solid var(--g-border); }
 
-/* ---- Hero ---- */
 .hero { border-radius: 28px; margin: 14px 14px 0; overflow: hidden; }
 .hero-eyebrow, .btn-ghost {
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.4);
 }
 
-/* ---- Sections ---- */
 body .section-alt, body.dark-theme .section-alt { background: transparent; }
 
-/* Tags & rating */
 body .tag, body.dark-theme .tag,
 body .rating-badge, body.dark-theme .rating-badge {
   background: rgba(255,255,255,0.35);
@@ -521,7 +510,6 @@ body .rating-badge, body.dark-theme .rating-badge {
 }
 body.dark-theme .tag, body.dark-theme .rating-badge { background: rgba(255,255,255,0.08); }
 
-/* ---- Modal backdrop ---- */
 body .modal-backdrop, body.dark-theme .modal-backdrop {
   background: rgba(10,40,25,0.35);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -531,7 +519,6 @@ body.dark-theme .modal-backdrop { background: rgba(5,10,30,0.5); }
 .modal-close:hover { transform: rotate(90deg) scale(1.1); }
 .modal-image { border-radius: 0 0 20px 20px; }
 
-/* ---- Footer ---- */
 .footer {
   background: rgba(15,51,36,0.78);
   backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur);
@@ -539,14 +526,13 @@ body.dark-theme .modal-backdrop { background: rgba(5,10,30,0.5); }
 }
 body.dark-theme .footer { background: rgba(11,19,43,0.75); }
 
-/* Fallback + accessibility */
 @supports not (backdrop-filter: blur(1px)) {
   .place-card, .feature, .modal, .navbar { background: rgba(255,255,255,0.92) !important; }
   body.dark-theme .place-card, body.dark-theme .feature,
   body.dark-theme .modal, body.dark-theme .navbar { background: #0F1C3F !important; }
 }
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 @media (max-width: 600px) {
   .navbar { border-radius: 22px; margin: 8px 8px 0; }
@@ -568,7 +554,6 @@ body.dark-theme .footer { background: rgba(11,19,43,0.75); }
 .glass-panel h3 { color: var(--green-800); }
 body.dark-theme .glass-panel h3 { color: #fff; }
 
-/* Suggested place rows */
 .planner-place {
   display: flex; align-items: center; gap: 1rem;
   padding: 0.8rem 1rem;
@@ -586,7 +571,6 @@ body.dark-theme .planner-place { background: rgba(255,255,255,0.06); }
 body.dark-theme .planner-place:hover { background: rgba(255,255,255,0.12); }
 body.dark-theme .planner-place.selected { background: rgba(74,123,183,0.35); border-color: #4A7BB7; }
 
-/* Dark green itinerary panel */
 .planner-panel {
   color: #fff;
   background: rgba(15,51,36,0.62);

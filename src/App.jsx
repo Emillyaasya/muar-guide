@@ -107,7 +107,7 @@ export default function App() {
     const q = query.trim().toLowerCase();
     return allPlaces.filter((place) => {
       if (category === 'thingsToDo') {
-        if (place.category !== 'heritage' && place.category !== 'entertainment') return false;
+        if (place.category !== 'heritage') return false;
       } else if (category !== 'all' && place.category !== category) {
         return false;
       }
@@ -120,7 +120,7 @@ export default function App() {
   }, [category, query]);
 
   const goExplore = (cat) => {
-    if (cat === 'heritage' || cat === 'entertainment') {
+    if (cat === 'heritage') {
       setCategory('thingsToDo');
     } else {
       setCategory(cat);

@@ -15,7 +15,7 @@ const TXT = {
     nlPlace: 'Your email address', nlBtn: 'Subscribe', nlThanks: 'Thank you! You are on the list.',
     catEyebrow: 'Discover', catTitle: 'Explore Muar by Category', catSub: 'Pick what you feel like, from food trails to riverside heritage.',
     viewMore: 'View More', places: 'places', create: 'Create Your Story', journeyEyebrow: 'Find your way', directions: 'Directions',
-    catNames: { accommodation: 'Stay', food: 'Food & Drinks', heritage: 'Culture & Heritage', entertainment: 'Entertainment' },
+    catNames: { accommodation: 'Stay', food: 'Food & Drinks', heritage: 'Culture & Heritage' },
   },
   my: {
     hlTitle: 'Pilihan Utama di Muar', hlSub: 'Tempat pilihan untuk memulakan perjalanan anda.', hlBtn: 'Baca Lagi',
@@ -29,7 +29,7 @@ const TXT = {
     nlPlace: 'Alamat e-mel anda', nlBtn: 'Langgan', nlThanks: 'Terima kasih! Anda telah didaftarkan.',
     catEyebrow: 'Terokai', catTitle: 'Teroka Muar Mengikut Kategori', catSub: 'Pilih apa yang anda suka, dari jejak makanan hingga warisan tepi sungai.',
     viewMore: 'Lihat Lagi', places: 'tempat', create: 'Cipta Kisah Anda', journeyEyebrow: 'Cari jalan anda', directions: 'Arah',
-    catNames: { accommodation: 'Penginapan', food: 'Makanan & Minuman', heritage: 'Budaya & Warisan', entertainment: 'Hiburan' },
+    catNames: { accommodation: 'Penginapan', food: 'Makanan & Minuman', heritage: 'Budaya & Warisan' },
   },
 };
 
@@ -37,7 +37,6 @@ const TXT = {
 const CAT_META = [
   { key: 'food', icon: '🍜', tone: 'tone-a' },
   { key: 'heritage', icon: '🏛️', tone: 'tone-b' },
-  { key: 'entertainment', icon: '🎬', tone: 'tone-c' },
   { key: 'accommodation', icon: '🏨', tone: 'tone-d' },
 ];
 
