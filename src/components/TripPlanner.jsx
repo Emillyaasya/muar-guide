@@ -1,5 +1,154 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { allPlaces } from '../data/muarData';
+
+const SGD_TO_MYR = 3.35;
+
+function parseSgdAmount(priceRange = '') {
+  const match = String(priceRange).match(/SGD\s*([0-9]+(?:\.[0-9]+)?)/i);
+  return match ? parseFloat(match[1]) : null;
+}
+
+function parseRmRange(priceRange = '') {
+  const nums = String(priceRange).match(/([0-9]+(?:\.[0-9]+)?)/g);
+  if (!nums || nums.length === 0) return null;
+  const values = nums.map(Number);
+  if (values.length === 1) {
+    return { low: values[0], mid: values[0], high: values[0] };
+  }
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  return { low, mid: (low + high) / 2, high };
+}
+
+export function predictPlaceBudget(place, { days = 1, pax = 1 } = {}) {
+  const safeDays = Math.max(1, Number(days) || 1);
+  const safePax = Math.max(1, Number(pax) || 1);
+  const tags = (place.tags || []).map((t) => t.toLowerCase());
+
+  if (place.category === 'accommodation') {
+    const rooms = Math.max(1, Math.ceil(safePax / 2));
+    const nights = Math.max(1, safeDays > 1 ? safeDays - 1 : 1);
+    const sgd = parseSgdAmount(place.priceRange);
+
+    let baseNightMyr;
+    let basis = 'Estimated stay rate';
+
+    if (sgd !== null) {
+      baseNightMyr = sgd * SGD_TO_MYR;
+      basis = `${place.priceRange} (~RM${Math.round(baseNightMyr)}/night) × ${rooms} room(s) × ${nights} night(s)`;
+    } else {
+      const hasSpaOrResort = tags.some((t) => t.includes('spa') || t.includes('resort'));
+      baseNightMyr = hasSpaOrResort ? 240 : 165;
+      basis = `Estimated stay tier × ${rooms} room(s) × ${nights} night(s)`;
+    }
+
+    return {
+      placeId: place.id,
+      name: place.name,
+      category: place.category,
+      low: Math.round(baseNightMyr * 0.9 * rooms * nights),
+      expected: Math.round(baseNightMyr * rooms * nights),
+      high: Math.round(baseNightMyr * 1.18 * rooms * nights),
+      basis,
+    };
+  }
+
+  if (place.category === 'food') {
+    const priceStr = String(place.priceRange || '');
+    const isDoubleDollar = priceStr.includes('$$');
+    const isSingleDollar = !isDoubleDollar && priceStr.includes('$');
+    const hasSeafoodOrGrill = tags.some(
+      (t) => t.includes('seafood') || t.includes('western') || t.includes('asam pedas')
+    );
+
+    let perPersonMealMyr;
+    let basis = 'Estimated meal spend';
+
+    if (isDoubleDollar) {
+      perPersonMealMyr = hasSeafoodOrGrill ? 45 : 32;
+      basis = `'$$' dining tier × ${safePax} pax`;
+    } else if (isSingleDollar) {
+      perPersonMealMyr = 15;
+      basis = `'$' local/kopitiam tier × ${safePax} pax`;
+    } else if (place.id === 'f12') {
+      perPersonMealMyr = 10;
+      basis = `~RM4/plate + drink/sides × ${safePax} pax`;
+    } else {
+      perPersonMealMyr = hasSeafoodOrGrill ? 35 : 16;
+      basis = `Predicted from food tags × ${safePax} pax`;
+    }
+
+    const visits = Math.max(1, Math.min(safeDays, 2));
+    return {
+      placeId: place.id,
+      name: place.name,
+      category: place.category,
+      low: Math.round(perPersonMealMyr * 0.85 * safePax * visits),
+      expected: Math.round(perPersonMealMyr * safePax * visits),
+      high: Math.round(perPersonMealMyr * 1.25 * safePax * visits),
+      basis,
+    };
+  }
+
+  const rmRange = parseRmRange(place.priceRange);
+  if (rmRange) {
+    return {
+      placeId: place.id,
+      name: place.name,
+      category: place.category,
+      low: Math.round(rmRange.low * safePax),
+      expected: Math.round(rmRange.mid * safePax),
+      high: Math.round(rmRange.high * safePax),
+      basis: `${place.priceRange} × ${safePax} pax`,
+    };
+  }
+
+  const isMall = tags.some((t) => t.includes('shopping'));
+  return {
+    placeId: place.id,
+    name: place.name,
+    category: place.category,
+    low: isMall ? 15 * safePax : 0,
+    expected: isMall ? 35 * safePax : 8 * safePax,
+    high: isMall ? 80 * safePax : 20 * safePax,
+    basis: isMall
+      ? `Free entry; optional shopping/snacks (${safePax} pax)`
+      : `Free/open spot; optional snack/parking (${safePax} pax)`,
+  };
+}
+
+export function predictItineraryBudget(selectedPlaces = [], { days = 1, pax = 1 } = {}) {
+  const items = selectedPlaces.map((place) => predictPlaceBudget(place, { days, pax }));
+
+  const totals = items.reduce(
+    (acc, item) => {
+      acc.low += item.low;
+      acc.expected += item.expected;
+      acc.high += item.high;
+
+      if (item.category === 'accommodation') acc.byCategory.accommodation += item.expected;
+      else if (item.category === 'food') acc.byCategory.food += item.expected;
+      else acc.byCategory.heritage += item.expected;
+
+      return acc;
+    },
+    {
+      low: 0,
+      expected: 0,
+      high: 0,
+      byCategory: {
+        accommodation: 0,
+        food: 0,
+        heritage: 0,
+      },
+    }
+  );
+
+  return {
+    items,
+    ...totals,
+  };
+}
 
 export default function TripPlanner({ onBack, t, isDark }) {
   const [activeTab, setActiveTab] = useState('itinerary');
@@ -7,11 +156,11 @@ export default function TripPlanner({ onBack, t, isDark }) {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [duration, setDuration] = useState(1);
+  const [pax, setPax] = useState(2);
   const [itineraryDays, setItineraryDays] = useState([[]]);
   const [draggedItem, setDraggedItem] = useState(null);
   const [dragOverDay, setDragOverDay] = useState(null);
 
-  // State for which day's map is being viewed
   const [activeMapDay, setActiveMapDay] = useState(0);
 
   useEffect(() => {
@@ -92,6 +241,21 @@ export default function TripPlanner({ onBack, t, isDark }) {
     setDragOverDay(null);
   };
 
+  const allSelectedPlaces = itineraryDays.flat();
+
+  const budgetSummary = useMemo(
+    () => predictItineraryBudget(allSelectedPlaces, { days: duration, pax }),
+    [allSelectedPlaces, duration, pax]
+  );
+
+  const budgetById = useMemo(() => {
+    const map = {};
+    budgetSummary.items.forEach((item) => {
+      map[item.placeId] = item;
+    });
+    return map;
+  }, [budgetSummary]);
+
   const handleDownloadPdf = () => {
     const hasAnyPlace = itineraryDays.some((day) => day.length > 0);
     if (!hasAnyPlace) {
@@ -112,7 +276,6 @@ export default function TripPlanner({ onBack, t, isDark }) {
     const categoryLabel = (cat) => {
       if (cat === 'accommodation') return 'Stay';
       if (cat === 'food') return 'Food';
-      if (cat === 'entertainment') return 'Entertainment';
       return 'Heritage & Attractions';
     };
 
@@ -126,13 +289,19 @@ export default function TripPlanner({ onBack, t, isDark }) {
         const itemsHtml =
           dayPlaces.length > 0
             ? `<ol style="margin: 8px 0 0 20px; padding: 0;">${dayPlaces
-                .map(
-                  (p) => `
+                .map((p) => {
+                  const est = budgetById[p.id];
+                  return `
                   <li style="margin-bottom: 8px;">
                     <strong>${escapeHtml(p.name)}</strong>
                     <span style="color: #4a5560; font-size: 13px;"> — ${escapeHtml(
                       categoryLabel(p.category)
                     )}</span>
+                    ${
+                      est
+                        ? `<span style="color: #14512f; font-size: 13px; font-weight: 600;"> (~RM ${est.expected} | RM ${est.low}–RM ${est.high})</span>`
+                        : ''
+                    }
                     ${
                       p.mapQuery
                         ? `<div style="color: #64748b; font-size: 12px;">${escapeHtml(
@@ -140,8 +309,8 @@ export default function TripPlanner({ onBack, t, isDark }) {
                           )}</div>`
                         : ''
                     }
-                  </li>`
-                )
+                  </li>`;
+                })
                 .join('')}</ol>`
             : `<p style="color: #64748b; font-style: italic; margin: 6px 0 0;">${escapeHtml(
                 t.restDay || 'Rest day / Free time'
@@ -188,6 +357,13 @@ export default function TripPlanner({ onBack, t, isDark }) {
               padding-bottom: 12px;
               border-bottom: 2px solid #14512f;
             }
+            .budget-box {
+              margin-top: 20px;
+              padding: 14px 16px;
+              border: 1px solid #14512f;
+              border-radius: 10px;
+              background: #f3f8f5;
+            }
             @media print {
               body { padding: 16px; }
             }
@@ -198,9 +374,13 @@ export default function TripPlanner({ onBack, t, isDark }) {
           <div class="meta">
             Duration: <strong>${duration} ${
               duration === 1 ? t.day || 'Day' : t.days || 'Days'
-            }</strong>
+            }</strong> • Travelers: <strong>${pax} pax</strong>
           </div>
           ${daysHtml}
+          <div class="budget-box">
+            <strong>Predicted Total Budget: ~RM ${budgetSummary.expected}</strong>
+            (Range: RM ${budgetSummary.low} – RM ${budgetSummary.high})
+          </div>
           <script>
             window.onload = function () {
               setTimeout(function () {
@@ -216,7 +396,7 @@ export default function TripPlanner({ onBack, t, isDark }) {
 
   const filteredPlaces = allPlaces.filter((place) => {
     if (selectedCategory === 'thingsToDo') {
-      if (place.category !== 'heritage' && place.category !== 'entertainment') return false;
+      if (place.category !== 'heritage') return false;
     } else if (selectedCategory !== 'all' && place.category !== selectedCategory) {
       return false;
     }
@@ -230,11 +410,7 @@ export default function TripPlanner({ onBack, t, isDark }) {
     );
   });
 
-  // --- LOGIK UNTUK TRAVEL TIPS & CUSTOMS DINAMIK ---
-  const allSelectedPlaces = itineraryDays.flat();
-  const hasHeritageOrActivity = allSelectedPlaces.some(
-    (p) => p.category === 'heritage' || p.category === 'entertainment'
-  );
+  const hasHeritageOrActivity = allSelectedPlaces.some((p) => p.category === 'heritage');
   const hasFood = allSelectedPlaces.some((p) => p.category === 'food');
 
   return (
@@ -250,9 +426,8 @@ export default function TripPlanner({ onBack, t, isDark }) {
         </p>
       </div>
 
-      {/* --- BAHAGIAN 1: PLACES (SENTIASA NAMPAK) --- */}
+      {/* --- BAHAGIAN 1: PLACES --- */}
       <div className="glass-panel" style={{ padding: '1.5rem', marginBottom: '1.5rem' }}>
-        {/* Header & Search */}
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center', flex: 1, flexWrap: 'wrap' }}>
             <h3 style={{ fontSize: '1.2rem', color: 'var(--green-800)', margin: 0 }}>{t.suggestedPlaces}</h3>
@@ -267,7 +442,6 @@ export default function TripPlanner({ onBack, t, isDark }) {
             </div>
           </div>
 
-          {/* Butang Clear All */}
           {allSelectedPlaces.length > 0 && (
             <button
               onClick={() => setItineraryDays(itineraryDays.map(() => []))}
@@ -313,32 +487,40 @@ export default function TripPlanner({ onBack, t, isDark }) {
 
         {/* Senarai Tempat */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem', maxHeight: '300px', overflowY: 'auto', paddingRight: '0.5rem' }}>
-          {filteredPlaces.map((place) => (
-            <div
-              key={place.id}
-              className={`planner-place ${itineraryDays.some((day) => day.some((p) => p.id === place.id)) ? 'selected' : ''}`}
-            >
-              <input
-                type="checkbox"
-                checked={itineraryDays.some((day) => day.some((p) => p.id === place.id))}
-                onChange={() => togglePlace(place)}
-                style={{ width: '20px', height: '20px', cursor: 'pointer', accentColor: 'var(--green-800)' }}
-              />
-              {place.image ? (
-                <img src={place.image} alt={place.name} style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '12px' }} />
-              ) : (
-                <div style={{ width: '50px', height: '50px', borderRadius: '12px', display: 'grid', placeItems: 'center', background: 'rgba(45,134,89,0.25)', fontSize: '1.4rem' }}>
-                  {place.category === 'accommodation' ? '🏨' : place.category === 'food' ? '🍜' : place.category === 'entertainment' ? '🎬' : '🏛️'}
+          {filteredPlaces.map((place) => {
+            const placeEst = predictPlaceBudget(place, { days: duration, pax });
+            return (
+              <div
+                key={place.id}
+                className={`planner-place ${itineraryDays.some((day) => day.some((p) => p.id === place.id)) ? 'selected' : ''}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={itineraryDays.some((day) => day.some((p) => p.id === place.id))}
+                  onChange={() => togglePlace(place)}
+                  style={{ width: '20px', height: '20px', cursor: 'pointer', accentColor: 'var(--green-800)' }}
+                />
+                {place.image ? (
+                  <img src={place.image} alt={place.name} style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '12px' }} />
+                ) : (
+                  <div style={{ width: '50px', height: '50px', borderRadius: '12px', display: 'grid', placeItems: 'center', background: 'rgba(45,134,89,0.25)', fontSize: '1.4rem' }}>
+                    {place.category === 'accommodation' ? '🏨' : place.category === 'food' ? '🍜' : '🏛️'}
+                  </div>
+                )}
+                <div>
+                  <h4 style={{ fontSize: '0.95rem', marginBottom: '0.2rem', color: 'var(--ink)' }}>{place.name}</h4>
+                  <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span className="tag" style={{ fontSize: '0.65rem' }}>
+                      {place.category === 'accommodation' ? '🏨' : place.category === 'food' ? '🍜' : '🏛️'}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--green-800)' }}>
+                      ~RM {placeEst.expected}
+                    </span>
+                  </div>
                 </div>
-              )}
-              <div>
-                <h4 style={{ fontSize: '0.95rem', marginBottom: '0.2rem', color: 'var(--ink)' }}>{place.name}</h4>
-                <span className="tag" style={{ fontSize: '0.65rem' }}>
-                  {place.category === 'accommodation' ? '🏨' : place.category === 'food' ? '🍜' : place.category === 'entertainment' ? '🎬' : '🏛️'}
-                </span>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -357,7 +539,6 @@ export default function TripPlanner({ onBack, t, isDark }) {
 
       {/* --- KANDUNGAN TAB --- */}
       <div>
-        {/* TAB 1: ITINERARY & MAP */}
         {activeTab === 'itinerary' && (
           <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <div className="planner-panel" style={{ flex: '1 1 420px', padding: '1.5rem' }}>
@@ -449,45 +630,55 @@ export default function TripPlanner({ onBack, t, isDark }) {
                           minHeight: '85px',
                         }}
                       >
-                        {dayPlaces.map((place, itemIndex) => (
-                          <li
-                            key={place.id}
-                            draggable
-                            onDragStart={(e) => handleDragStart(e, place, dayIndex, itemIndex)}
-                            onDragOver={(e) => handleDragOverDay(e, dayIndex)}
-                            onDrop={(e) => handleDropOnDay(e, dayIndex, itemIndex)}
-                            onDragEnd={handleDragEnd}
-                            className="planner-item"
-                            style={{
-                              opacity: draggedItem?.place.id === place.id ? 0.5 : 1,
-                            }}
-                          >
-                            <div
+                        {dayPlaces.map((place, itemIndex) => {
+                          const est = budgetById[place.id];
+                          return (
+                            <li
+                              key={place.id}
+                              draggable
+                              onDragStart={(e) => handleDragStart(e, place, dayIndex, itemIndex)}
+                              onDragOver={(e) => handleDragOverDay(e, dayIndex)}
+                              onDrop={(e) => handleDropOnDay(e, dayIndex, itemIndex)}
+                              onDragEnd={handleDragEnd}
+                              className="planner-item"
                               style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '2px',
-                                color: 'rgba(255,255,255,0.45)',
+                                opacity: draggedItem?.place.id === place.id ? 0.5 : 1,
                               }}
                             >
-                              <span style={{ fontSize: '1.2rem', lineHeight: '1' }}>⋮⋮</span>
-                            </div>
-                            <div style={{ flex: 1 }}>
-                              <strong style={{ display: 'block', fontWeight: '500' }}>
-                                {place.name}
-                              </strong>
-                              <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>
-                                {place.category === 'accommodation'
-                                  ? '🏨'
-                                  : place.category === 'food'
-                                  ? '🍜'
-                                  : place.category === 'entertainment'
-                                  ? '🎬'
-                                  : '🏛️'}
-                              </span>
-                            </div>
-                          </li>
-                        ))}
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '2px',
+                                  color: 'rgba(255,255,255,0.45)',
+                                }}
+                              >
+                                <span style={{ fontSize: '1.2rem', lineHeight: '1' }}>⋮⋮</span>
+                              </div>
+                              <div style={{ flex: 1 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem' }}>
+                                  <strong style={{ fontWeight: '500' }}>{place.name}</strong>
+                                  {est && (
+                                    <span style={{ fontSize: '0.82rem', fontWeight: '600', color: '#f3dca4', whiteSpace: 'nowrap' }}>
+                                      ~RM {est.expected}
+                                    </span>
+                                  )}
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.15rem' }}>
+                                  <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>
+                                    {place.category === 'accommodation' ? '🏨' : place.category === 'food' ? '🍜' : '🏛️'}
+                                    {est ? ` • ${est.basis}` : ''}
+                                  </span>
+                                  {est && (
+                                    <span style={{ fontSize: '0.72rem', opacity: 0.75 }}>
+                                      Range: RM {est.low}–RM {est.high}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   );
@@ -499,11 +690,114 @@ export default function TripPlanner({ onBack, t, isDark }) {
               </button>
             </div>
 
-            {/* PETA DENGAN SMART START/END LOGIC */}
-            <div style={{ flex: '1 1 400px', position: 'sticky', top: '100px' }}>
+            {/* RIGHT COLUMN: BUDGET PREDICTOR ABOVE THE MAP */}
+            <div style={{ flex: '1 1 400px', position: 'sticky', top: '100px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div className="glass-panel" style={{ padding: '1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+                  <h3 style={{ fontFamily: 'Playfair Display, serif', fontSize: '1.15rem', color: 'var(--green-800)', margin: 0 }}>
+                    💰 {t.budgetPredictorTitle || 'Budget Predictor'}
+                  </h3>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--ink-soft)' }}>
+                      {t.travelersLabel || 'Travelers'}:
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      style={{ padding: '0.15rem 0.55rem' }}
+                      onClick={() => setPax((p) => Math.max(1, p - 1))}
+                    >
+                      -
+                    </button>
+                    <strong style={{ minWidth: '42px', textAlign: 'center', fontSize: '0.88rem' }}>{pax} pax</strong>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      style={{ padding: '0.15rem 0.55rem' }}
+                      onClick={() => setPax((p) => p + 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    padding: '0.85rem 1rem',
+                    borderRadius: '12px',
+                    background: 'rgba(20, 81, 47, 0.08)',
+                    border: '1px solid rgba(20, 81, 47, 0.2)',
+                    marginBottom: '0.85rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
+                      {allSelectedPlaces.length} {allSelectedPlaces.length === 1 ? 'place' : 'places'} selected • {duration} {duration === 1 ? 'day' : 'days'}
+                    </span>
+                    <strong style={{ fontSize: '1.2rem', color: 'var(--green-800)' }}>
+                      ~RM {budgetSummary.expected.toLocaleString()}
+                      <span style={{ fontSize: '0.78rem', fontWeight: '400', color: 'var(--ink-soft)' }}>
+                        {' '}(RM {budgetSummary.low.toLocaleString()} – RM {budgetSummary.high.toLocaleString()})
+                      </span>
+                    </strong>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap', marginTop: '0.5rem', fontSize: '0.78rem' }}>
+                    <span>🏨 Stays: <strong>~RM {budgetSummary.byCategory.accommodation.toLocaleString()}</strong></span>
+                    <span>🍜 Food: <strong>~RM {budgetSummary.byCategory.food.toLocaleString()}</strong></span>
+                    <span>🏛️ Things to Do: <strong>~RM {budgetSummary.byCategory.heritage.toLocaleString()}</strong></span>
+                  </div>
+                </div>
+
+                {budgetSummary.items.length > 0 ? (
+                  <ul
+                    style={{
+                      listStyle: 'none',
+                      padding: 0,
+                      margin: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.45rem',
+                      maxHeight: '165px',
+                      overflowY: 'auto',
+                    }}
+                  >
+                    {budgetSummary.items.map((item) => (
+                      <li
+                        key={item.placeId}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'baseline',
+                          gap: '0.5rem',
+                          fontSize: '0.82rem',
+                          paddingBottom: '0.35rem',
+                          borderBottom: '1px solid rgba(0,0,0,0.06)',
+                        }}
+                      >
+                        <div>
+                          <strong>{item.name}</strong>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--ink-soft)' }}>{item.basis}</div>
+                        </div>
+                        <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <strong style={{ color: 'var(--green-800)' }}>~RM {item.expected.toLocaleString()}</strong>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--ink-soft)' }}>
+                            RM {item.low}–RM {item.high}
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
+                    Select places above to predict per-spot and total trip costs in MYR.
+                  </p>
+                )}
+              </div>
+
+              {/* PETA DENGAN SMART START/END LOGIC */}
               {itineraryDays.some((day) => day.length > 0) ? (
                 <div className="glass-panel" style={{ padding: '1rem' }}>
-                  {/* Butang Pilihan Hari */}
                   <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', marginBottom: '1rem', paddingBottom: '0.5rem' }}>
                     {itineraryDays.map((dayPlaces, index) => {
                       if (dayPlaces.length === 0) return null;
@@ -520,7 +814,6 @@ export default function TripPlanner({ onBack, t, isDark }) {
                     })}
                   </div>
 
-                  {/* Peta Dinamik */}
                   <div style={{ width: '100%', height: '450px', borderRadius: '16px', overflow: 'hidden' }}>
                     <iframe
                       title="Google Maps Route"
