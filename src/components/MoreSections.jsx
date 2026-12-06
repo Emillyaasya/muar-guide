@@ -32,6 +32,12 @@ const TXT = {
     bestDesc: 'Muar is warm all year (about 24–33°C). The drier months, roughly March to September, are best for walking tours. Expect more rain from November to January.',
     note: 'Distances and times are approximate and vary with traffic.',
     faqTitle: 'Frequently Asked Questions', galTitle: 'Photo Gallery',
+    folderAll: 'All Folders',
+    folderStay: 'Accommodation',
+    folderFood: 'Restaurants',
+    folderHeritage: 'Heritage',
+    folderFestivals: 'Festivals',
+    photosLabel: 'photos',
     nlTitle: 'Get Muar travel updates', nlSub: 'Food spots, festivals and trip ideas in your inbox.',
     nlPlace: 'Your email address', nlBtn: 'Subscribe', nlThanks: 'Thank you! You are on the list.',
     catEyebrow: 'Discover', catTitle: 'Explore Muar by Category', catSub: 'Pick what you feel like, from food trails to riverside heritage.',
@@ -67,6 +73,12 @@ const TXT = {
     bestDesc: 'Muar panas sepanjang tahun (sekitar 24–33°C). Bulan yang lebih kering, kira-kira Mac hingga September, sesuai untuk berjalan. Jangkakan lebih banyak hujan dari November hingga Januari.',
     note: 'Jarak dan masa adalah anggaran dan bergantung pada trafik.',
     faqTitle: 'Soalan Lazim', galTitle: 'Galeri Foto',
+    folderAll: 'Semua Folder',
+    folderStay: 'Penginapan',
+    folderFood: 'Restoran',
+    folderHeritage: 'Warisan',
+    folderFestivals: 'Perayaan',
+    photosLabel: 'foto',
     nlTitle: 'Dapatkan kemas kini pelancongan Muar', nlSub: 'Tempat makan, perayaan dan idea perjalanan ke e-mel anda.',
     nlPlace: 'Alamat e-mel anda', nlBtn: 'Langgan', nlThanks: 'Terima kasih! Anda telah didaftarkan.',
     catEyebrow: 'Terokai', catTitle: 'Teroka Muar Mengikut Kategori', catSub: 'Pilih apa yang anda suka, dari jejak makanan hingga warisan tepi sungai.',
@@ -212,28 +224,28 @@ const EVENTS = {
       name: 'Tahun Baru Cina',
       when: 'Jan – Feb',
       desc: 'Tanglung, jamuan reunion keluarga dan tarian singa di sekitar bandar.',
-      images: ['/cny.jpg', '/cny2.jpg', '/cny3.jpg'],
+      images: ['/cny1.jpg', '/cny2.jpg', '/cny3.jpg'],
     },
     {
       icon: '🌙',
       name: 'Hari Raya Aidilfitri',
       when: 'Selepas Ramadan',
       desc: 'Bazar Ramadan dan rumah terbuka dengan hidangan Melayu tradisional.',
-      images: ['/eid.jpg', '/eid2.jpg', '/eid3.jpg'],
+      images: ['/eid1.jpg', '/eid2.jpg', '/eid3.jpg'],
     },
     {
       icon: '🪔',
       name: 'Deepavali',
       when: 'Okt – Nov',
       desc: 'Pesta cahaya dengan rumah berhias dan sambutan di kuil.',
-      images: ['/deep.jpg', '/deep2.jpg', '/deep3.jpg'],
+      images: ['/deep1.jpg', '/deep2.jpg', '/deep3.jpg'],
     },
     {
       icon: '🎆',
       name: 'Merdeka & Acara Tempatan',
       when: 'Ogos – Sep',
       desc: 'Perarakan dan acara komuniti di tepi Sungai Muar. Semak senarai tempatan.',
-      images: ['/merdeka.jpg', '/merdeka2.jpg', '/merdeka3.jpg'],
+      images: ['/merdeka1.jpg', '/merdeka2.jpg', '/merdeka3.jpg'],
     },
   ],
 };
@@ -362,15 +374,75 @@ const FAQ = {
   ],
 };
 
+function normalizePlaceImage(image) {
+  if (Array.isArray(image)) {
+    return image.find((src) => typeof src === 'string' && src.trim()) || '';
+  }
+  return typeof image === 'string' && image.trim() ? image.trim() : '';
+}
+
 const APPS_SCRIPT_URL =
   'https://script.google.com/macros/s/AKfycbzb03TfVcOFvDozjI_PAD9ZAjffE_Ku20t98AZCwKJlNiaw7YNWqE6Sb67igFDFVj7X/exec';
 
 export function FaqGalleryNewsletter({ onOpen, lang = 'en' }) {
   const x = TXT[lang] || TXT.en;
   const faq = FAQ[lang] || FAQ.en;
+  const ev = EVENTS[lang] || EVENTS.en;
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState('idle'); // idle | sending | done | error
-  const photos = allPlaces.filter((p) => p.image).slice(0, 6);
+  const [activeFolder, setActiveFolder] = useState('all');
+  const [previewPhoto, setPreviewPhoto] = useState(null);
+
+  const folders = {
+    accommodation: allPlaces
+      .map((p) => ({
+        id: `stay-${p.id}`,
+        name: p.name,
+        image: normalizePlaceImage(p.image),
+        folder: 'accommodation',
+        place: p,
+      }))
+      .filter((item) => item.place.category === 'accommodation' && item.image),
+    food: allPlaces
+      .map((p) => ({
+        id: `food-${p.id}`,
+        name: p.name,
+        image: normalizePlaceImage(p.image),
+        folder: 'food',
+        place: p,
+      }))
+      .filter((item) => item.place.category === 'food' && item.image),
+    heritage: allPlaces
+      .map((p) => ({
+        id: `heritage-${p.id}`,
+        name: p.name,
+        image: normalizePlaceImage(p.image),
+        folder: 'heritage',
+        place: p,
+      }))
+      .filter((item) => item.place.category === 'heritage' && item.image),
+    festivals: ev.flatMap((festival, fIdx) =>
+      (festival.images || [])
+        .filter((src) => typeof src === 'string' && src.trim())
+        .map((src, iIdx) => ({
+          id: `fest-${fIdx}-${iIdx}`,
+          name: `${festival.name} (${festival.when})`,
+          image: src,
+          folder: 'festivals',
+          place: null,
+        }))
+    ),
+  };
+
+  const folderTabs = [
+    { key: 'accommodation', icon: '🏨', label: x.folderStay, count: folders.accommodation.length },
+    { key: 'food', icon: '🍜', label: x.folderFood, count: folders.food.length },
+    { key: 'heritage', icon: '🏛️', label: x.folderHeritage, count: folders.heritage.length },
+    { key: 'festivals', icon: '🎉', label: x.folderFestivals, count: folders.festivals.length },
+  ];
+
+  const visiblePhotos =
+    activeFolder === 'all' ? Object.values(folders).flat() : folders[activeFolder] || [];
 
   const submit = async (e) => {
     e.preventDefault();
@@ -414,14 +486,186 @@ export function FaqGalleryNewsletter({ onOpen, lang = 'en' }) {
         <div className="section-head" style={{ textAlign: 'center' }}>
           <h2 className="section-title">{x.galTitle}</h2>
         </div>
-        <div className="gallery">
-          {photos.map((p) => (
-            <button key={p.id} className="gallery-item" onClick={() => onOpen(p)} aria-label={p.name}>
-              <img src={p.image} alt={p.name} loading="lazy" />
-              <span>{p.name}</span>
-            </button>
-          ))}
+
+        <div
+          role="tablist"
+          aria-label={x.galTitle}
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            gap: '0.6rem',
+            flexWrap: 'wrap',
+            marginBottom: '1.5rem',
+          }}
+        >
+          {folderTabs.map((tab) => {
+            const isSelected = activeFolder === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveFolder(tab.key)}
+                className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-outline'}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  borderRadius: '999px',
+                  padding: '0.45rem 0.95rem',
+                }}
+              >
+                <span>{tab.icon}</span>
+                <span>{tab.label}</span>
+                <span style={{ opacity: 0.8, fontSize: '0.78rem' }}>({tab.count})</span>
+              </button>
+            );
+          })}
         </div>
+
+        {activeFolder === 'all' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+            {folderTabs
+              .filter((tab) => tab.key !== 'all')
+              .map((group) => {
+                const items = folders[group.key] || [];
+                return (
+                  <div key={group.key} className="glass-panel" style={{ padding: '1.25rem' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: '1rem',
+                        paddingBottom: '0.5rem',
+                        borderBottom: '1px solid rgba(11, 59, 36, 0.12)',
+                      }}
+                    >
+                      <h3
+                        style={{
+                          margin: 0,
+                          fontSize: '1.05rem',
+                          color: 'var(--green-800)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                        }}
+                      >
+                        <span>{group.icon}</span>
+                        <span>{group.label}</span>
+                      </h3>
+                      <span style={{ fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
+                        {items.length} {x.photosLabel}
+                      </span>
+                    </div>
+
+                    <div className="gallery">
+                      {items.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="gallery-item"
+                          onClick={() => {
+                            if (item.place && onOpen) {
+                              onOpen(item.place);
+                            } else {
+                              setPreviewPhoto(item);
+                            }
+                          }}
+                          aria-label={item.name}
+                        >
+                          <img src={item.image} alt={item.name} loading="lazy" />
+                          <span>{item.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        ) : (
+          <div className="gallery">
+            {visiblePhotos.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="gallery-item"
+                onClick={() => {
+                  if (item.place && onOpen) {
+                    onOpen(item.place);
+                  } else {
+                    setPreviewPhoto(item);
+                  }
+                }}
+                aria-label={item.name}
+              >
+                <img src={item.image} alt={item.name} loading="lazy" />
+                <span>{item.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {previewPhoto && (
+          <div
+            onClick={() => setPreviewPhoto(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(0, 0, 0, 0.72)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1.5rem',
+              zIndex: 999,
+            }}
+          >
+            <div
+              className="glass-panel"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                maxWidth: '520px',
+                width: '100%',
+                padding: '1rem',
+                background: '#ffffff',
+                borderRadius: '16px',
+              }}
+            >
+              <img
+                src={previewPhoto.image}
+                alt={previewPhoto.name}
+                style={{
+                  width: '100%',
+                  maxHeight: '360px',
+                  objectFit: 'cover',
+                  borderRadius: '12px',
+                  display: 'block',
+                }}
+              />
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: '0.75rem',
+                  gap: '0.75rem',
+                }}
+              >
+                <strong style={{ color: 'var(--green-800)', fontSize: '0.95rem' }}>
+                  {previewPhoto.name}
+                </strong>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setPreviewPhoto(null)}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="section">
