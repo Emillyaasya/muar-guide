@@ -4,6 +4,27 @@ import { allPlaces } from '../data/muarData';
 /* ---------- small EN / BM text dictionary (so you don't need to touch translations.js) ---------- */
 const TXT = {
   en: {
+    histEyebrow: 'Heritage & Roots',
+    histTitle: 'History of Muar',
+    histLead:
+      'Known officially as Bandar Maharani, Muar is one of Johor’s oldest and most storied riverside settlements—shaped by royal patronage, river trade, and multicultural heritage.',
+    histCards: [
+      {
+        year: '1887',
+        title: 'Founding of Bandar Maharani',
+        desc: 'Modern Muar was officially opened by Sultan Abu Bakar and named Bandar Maharani ("Town of the Empress") in honour of Sultanah Fatimah.',
+      },
+      {
+        year: '1920s–1930s',
+        title: 'Riverside Commerce & Architecture',
+        desc: 'Prospering from gambier, pepper, and rubber trade along the Muar River, the town saw iconic pre-war shophouses and Sultan Ibrahim Jamek Mosque take shape.',
+      },
+      {
+        year: '2012',
+        title: 'Royal Town of Johor',
+        desc: 'Sultan Ibrahim proclaimed Muar as Bandar Maharani Bandar Diraja—the official Royal Town of Johor—recognising its deep historical and cultural significance.',
+      },
+    ],
     hlTitle: 'Top Picks in Muar', hlSub: 'Hand-picked places to start your trip.', hlBtn: 'Read More',
     evTitle: 'Festivals & Events', evSub: 'Muar comes alive during these seasons. Check local listings for exact dates.',
     gtTitle: 'Getting to Muar', gtSub: 'Approximate driving distances and the best time to visit.',
@@ -18,6 +39,27 @@ const TXT = {
     catNames: { accommodation: 'Stay', food: 'Food & Drinks', heritage: 'Culture & Heritage' },
   },
   my: {
+    histEyebrow: 'Warisan & Asal Usul',
+    histTitle: 'Sejarah Muar',
+    histLead:
+      'Dikenali secara rasmi sebagai Bandar Maharani, Muar merupakan antara petempatan tepi sungai tertua di Johor—dibentuk oleh naungan diraja, perdagangan sungai, dan warisan berbilang budaya.',
+    histCards: [
+      {
+        year: '1887',
+        title: 'Pembukaan Bandar Maharani',
+        desc: 'Muar moden dibuka secara rasmi oleh Sultan Abu Bakar dan dinamakan Bandar Maharani sempena memuliakan Sultanah Fatimah.',
+      },
+      {
+        year: '1920-an–1930-an',
+        title: 'Perdagangan Sungai & Seni Bina',
+        desc: 'Berkembang maju melalui perdagangan gambir, lada hitam dan getah di sepanjang Sungai Muar, deretan rumah kedai sebelum perang dan Masjid Jamek Sultan Ibrahim dibina.',
+      },
+      {
+        year: '2012',
+        title: 'Bandar Diraja Johor',
+        desc: 'Sultan Ibrahim mengisytiharkan Muar sebagai Bandar Maharani Bandar Diraja—Bandar Diraja rasmi Negeri Johor—mengiktiraf nilai sejarah dan budayanya.',
+      },
+    ],
     hlTitle: 'Pilihan Utama di Muar', hlSub: 'Tempat pilihan untuk memulakan perjalanan anda.', hlBtn: 'Baca Lagi',
     evTitle: 'Perayaan & Acara', evSub: 'Muar meriah pada musim-musim ini. Semak senarai tempatan untuk tarikh tepat.',
     gtTitle: 'Perjalanan ke Muar', gtSub: 'Anggaran jarak pemanduan dan masa terbaik untuk melawat.',
@@ -33,7 +75,7 @@ const TXT = {
   },
 };
 
-/* ---------- 0. Category tiles (inspired by visitjohor2026.my) ---------- */
+/* ---------- 0. History of Muar + Category tiles ---------- */
 const CAT_META = [
   { key: 'food', icon: '🍜', tone: 'tone-a' },
   { key: 'heritage', icon: '🏛️', tone: 'tone-b' },
@@ -43,29 +85,60 @@ const CAT_META = [
 export function Categories({ onPick, onPlan, lang = 'en' }) {
   const x = TXT[lang] || TXT.en;
   return (
-    <section className="section">
-      <div className="section-head" style={{ textAlign: 'center' }}>
-        <span className="eyebrow">{x.catEyebrow}</span>
-        <h2 className="section-title">{x.catTitle}</h2>
-        <p className="section-sub" style={{ margin: '0.5rem auto 0' }}>{x.catSub}</p>
-      </div>
-      <div className="cat-grid">
-        {CAT_META.map((c) => {
-          const n = allPlaces.filter((p) => p.category === c.key).length;
-          return (
-            <button key={c.key} className={`cat-tile ${c.tone}`} onClick={() => onPick(c.key)}>
-              <span className="cat-icon">{c.icon}</span>
-              <span className="cat-name">{x.catNames[c.key]}</span>
-              <span className="cat-count">{n} {x.places}</span>
-              <span className="cat-more">{x.viewMore} →</span>
-            </button>
-          );
-        })}
-      </div>
-      <div style={{ textAlign: 'center', marginTop: '2rem' }}>
-        <button className="btn btn-primary cta-big" onClick={onPlan}>{x.create} →</button>
-      </div>
-    </section>
+    <>
+      {/* History of Muar (appears directly below the Hero Banner) */}
+      <section className="section">
+        <div className="section-head" style={{ textAlign: 'center' }}>
+          <span className="eyebrow">{x.histEyebrow}</span>
+          <h2 className="section-title">{x.histTitle}</h2>
+          <p className="section-sub" style={{ margin: '0.5rem auto 0', maxWidth: '680px' }}>
+            {x.histLead}
+          </p>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gap: '1.25rem',
+            marginTop: '1.5rem',
+          }}
+        >
+          {x.histCards.map((item) => (
+            <article key={item.year} className="event glass-panel">
+              <span className="event-when">{item.year}</span>
+              <h3 style={{ marginTop: '0.35rem' }}>{item.title}</h3>
+              <p>{item.desc}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Explore Muar by Category */}
+      <section className="section">
+        <div className="section-head" style={{ textAlign: 'center' }}>
+          <span className="eyebrow">{x.catEyebrow}</span>
+          <h2 className="section-title">{x.catTitle}</h2>
+          <p className="section-sub" style={{ margin: '0.5rem auto 0' }}>{x.catSub}</p>
+        </div>
+        <div className="cat-grid">
+          {CAT_META.map((c) => {
+            const n = allPlaces.filter((p) => p.category === c.key).length;
+            return (
+              <button key={c.key} className={`cat-tile ${c.tone}`} onClick={() => onPick(c.key)}>
+                <span className="cat-icon">{c.icon}</span>
+                <span className="cat-name">{x.catNames[c.key]}</span>
+                <span className="cat-count">{n} {x.places}</span>
+                <span className="cat-more">{x.viewMore} →</span>
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ textAlign: 'center', marginTop: '2rem' }}>
+          <button className="btn btn-primary cta-big" onClick={onPlan}>{x.create} →</button>
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -104,16 +177,64 @@ export function Highlights({ onOpen, lang = 'en' }) {
 /* ---------- 2. Events + Getting there ---------- */
 const EVENTS = {
   en: [
-    { icon: '🏮', name: 'Chinese New Year', when: 'Jan – Feb', desc: 'Lanterns, family reunion feasts and lion dances around the town.' },
-    { icon: '🌙', name: 'Hari Raya Aidilfitri', when: 'After Ramadan', desc: 'Ramadan bazaars and festive open houses with traditional Malay dishes.' },
-    { icon: '🪔', name: 'Deepavali', when: 'Oct – Nov', desc: 'Festival of lights, with decorated homes and temple celebrations.' },
-    { icon: '🎆', name: 'Merdeka & Local Events', when: 'Aug – Sep', desc: 'Parades and community events along the Muar river. Check local listings.' },
+    {
+      icon: '🏮',
+      name: 'Chinese New Year',
+      when: 'Jan – Feb',
+      desc: 'Lanterns, family reunion feasts and lion dances around the town.',
+      images: ['/cny2.jpg', '/cny.jpg', '/cny3.jpg'],
+    },
+    {
+      icon: '🌙',
+      name: 'Hari Raya Aidilfitri',
+      when: 'After Ramadan',
+      desc: 'Ramadan bazaars and festive open houses with traditional Malay dishes.',
+      images: ['/eid.jpg', '/eid2.jpg', '/eid3.jpg'],
+    },
+    {
+      icon: '🪔',
+      name: 'Deepavali',
+      when: 'Oct – Nov',
+      desc: 'Festival of lights, with decorated homes and temple celebrations.',
+      images: ['/deep.jpg', '/deep2.jpg', '/deep3.jpg'],
+    },
+    {
+      icon: '🎆',
+      name: 'Merdeka & Local Events',
+      when: 'Aug – Sep',
+      desc: 'Parades and community events along the Muar river. Check local listings.',
+      images: ['/merdeka.jpg', '/merdeka2.jpg', '/merdeka3.jpg'],
+    },
   ],
   my: [
-    { icon: '🏮', name: 'Tahun Baru Cina', when: 'Jan – Feb', desc: 'Tanglung, jamuan reunion keluarga dan tarian singa di sekitar bandar.' },
-    { icon: '🌙', name: 'Hari Raya Aidilfitri', when: 'Selepas Ramadan', desc: 'Bazar Ramadan dan rumah terbuka dengan hidangan Melayu tradisional.' },
-    { icon: '🪔', name: 'Deepavali', when: 'Okt – Nov', desc: 'Pesta cahaya dengan rumah berhias dan sambutan di kuil.' },
-    { icon: '🎆', name: 'Merdeka & Acara Tempatan', when: 'Ogos – Sep', desc: 'Perarakan dan acara komuniti di tepi Sungai Muar. Semak senarai tempatan.' },
+    {
+      icon: '🏮',
+      name: 'Tahun Baru Cina',
+      when: 'Jan – Feb',
+      desc: 'Tanglung, jamuan reunion keluarga dan tarian singa di sekitar bandar.',
+      images: ['/cny.jpg', '/cny2.jpg', '/cny3.jpg'],
+    },
+    {
+      icon: '🌙',
+      name: 'Hari Raya Aidilfitri',
+      when: 'Selepas Ramadan',
+      desc: 'Bazar Ramadan dan rumah terbuka dengan hidangan Melayu tradisional.',
+      images: ['/eid.jpg', '/eid2.jpg', '/eid3.jpg'],
+    },
+    {
+      icon: '🪔',
+      name: 'Deepavali',
+      when: 'Okt – Nov',
+      desc: 'Pesta cahaya dengan rumah berhias dan sambutan di kuil.',
+      images: ['/deep.jpg', '/deep2.jpg', '/deep3.jpg'],
+    },
+    {
+      icon: '🎆',
+      name: 'Merdeka & Acara Tempatan',
+      when: 'Ogos – Sep',
+      desc: 'Perarakan dan acara komuniti di tepi Sungai Muar. Semak senarai tempatan.',
+      images: ['/merdeka.jpg', '/merdeka2.jpg', '/merdeka3.jpg'],
+    },
   ],
 };
 const ROUTES = [
@@ -135,11 +256,52 @@ export function EventsAndTravel({ lang = 'en' }) {
         </div>
         <div className="event-grid">
           {ev.map((e) => (
-            <div key={e.name} className="event glass-panel">
-              <span className="event-icon">{e.icon}</span>
-              <span className="event-when">{e.when}</span>
-              <h3>{e.name}</h3>
-              <p>{e.desc}</p>
+            <div
+              key={e.name}
+              className="event glass-panel"
+              style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+            >
+              <div>
+                <span className="event-icon">{e.icon}</span>
+                <span className="event-when">{e.when}</span>
+                <h3>{e.name}</h3>
+                <p>{e.desc}</p>
+              </div>
+
+              {e.images && e.images.length > 0 && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gap: '0.45rem',
+                    marginTop: '1rem',
+                  }}
+                >
+                  {e.images.slice(0, 3).map((src, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        aspectRatio: '1 / 1',
+                        borderRadius: '8px',
+                        overflow: 'hidden',
+                        backgroundColor: 'rgba(11, 59, 36, 0.08)',
+                      }}
+                    >
+                      <img
+                        src={src}
+                        alt={`${e.name} ${idx + 1}`}
+                        loading="lazy"
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          display: 'block',
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>

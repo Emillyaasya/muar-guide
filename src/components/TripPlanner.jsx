@@ -274,9 +274,9 @@ export default function TripPlanner({ onBack, t, isDark }) {
         .replace(/"/g, '&quot;');
 
     const categoryLabel = (cat) => {
-      if (cat === 'accommodation') return 'Stay';
-      if (cat === 'food') return 'Food';
-      return 'Heritage & Attractions';
+      if (cat === 'accommodation') return t.catStay || 'Stay';
+      if (cat === 'food') return t.catEat || 'Food';
+      return t.catVisit || 'Heritage & Attractions';
     };
 
     const daysHtml = itineraryDays
@@ -372,14 +372,14 @@ export default function TripPlanner({ onBack, t, isDark }) {
         <body>
           <h1>${escapeHtml(t.plannerTitle || 'Muar Tour Assistance — Trip Itinerary')}</h1>
           <div class="meta">
-            Duration: <strong>${duration} ${
+            ${t.tripDuration || 'Duration'}: <strong>${duration} ${
               duration === 1 ? t.day || 'Day' : t.days || 'Days'
-            }</strong> • Travelers: <strong>${pax} pax</strong>
+            }</strong> • ${t.budgetTravelers || 'Travelers:'} <strong>${pax} ${t.budgetPax || 'pax'}</strong>
           </div>
           ${daysHtml}
           <div class="budget-box">
-            <strong>Predicted Total Budget: ~RM ${budgetSummary.expected}</strong>
-            (Range: RM ${budgetSummary.low} – RM ${budgetSummary.high})
+            <strong>${t.budgetTotal || 'Estimated Total'}: ~RM ${budgetSummary.expected}</strong>
+            (RM ${budgetSummary.low} – RM ${budgetSummary.high})
           </div>
           <script>
             window.onload = function () {
@@ -481,7 +481,7 @@ export default function TripPlanner({ onBack, t, isDark }) {
             className={`btn btn-sm ${selectedCategory === 'thingsToDo' ? 'btn-primary' : 'btn-outline'}`}
             onClick={() => setSelectedCategory('thingsToDo')}
           >
-            🏛️ {t.catThingsToDo || 'Things to Do'}
+            🏛️ {t.catVisit || 'Things to Do'}
           </button>
         </div>
 
@@ -671,7 +671,7 @@ export default function TripPlanner({ onBack, t, isDark }) {
                                   </span>
                                   {est && (
                                     <span style={{ fontSize: '0.72rem', opacity: 0.75 }}>
-                                      Range: RM {est.low}–RM {est.high}
+                                      RM {est.low}–RM {est.high}
                                     </span>
                                   )}
                                 </div>
@@ -695,11 +695,11 @@ export default function TripPlanner({ onBack, t, isDark }) {
               <div className="glass-panel" style={{ padding: '1.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
                   <h3 style={{ fontFamily: 'Playfair Display, serif', fontSize: '1.15rem', color: 'var(--green-800)', margin: 0 }}>
-                    💰 {t.budgetPredictorTitle || 'Budget Predictor'}
+                    💰 {t.budgetTitle || 'Budget Estimator'}
                   </h3>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <span style={{ fontSize: '0.8rem', color: 'var(--ink-soft)' }}>
-                      {t.travelersLabel || 'Travelers'}:
+                      {t.budgetTravelers || 'Travelers:'}
                     </span>
                     <button
                       type="button"
@@ -709,7 +709,9 @@ export default function TripPlanner({ onBack, t, isDark }) {
                     >
                       -
                     </button>
-                    <strong style={{ minWidth: '42px', textAlign: 'center', fontSize: '0.88rem' }}>{pax} pax</strong>
+                    <strong style={{ minWidth: '42px', textAlign: 'center', fontSize: '0.88rem' }}>
+                      {pax} {t.budgetPax || 'pax'}
+                    </strong>
                     <button
                       type="button"
                       className="btn btn-outline btn-sm"
@@ -732,7 +734,11 @@ export default function TripPlanner({ onBack, t, isDark }) {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.4rem' }}>
                     <span style={{ fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
-                      {allSelectedPlaces.length} {allSelectedPlaces.length === 1 ? 'place' : 'places'} selected • {duration} {duration === 1 ? 'day' : 'days'}
+                      {allSelectedPlaces.length}{' '}
+                      {allSelectedPlaces.length === 1
+                        ? t.budgetPlaceSelected || 'place selected'
+                        : t.budgetPlacesSelected || 'places selected'}{' '}
+                      • {duration} {duration === 1 ? t.budgetDay || 'day' : t.budgetDays || 'days'}
                     </span>
                     <strong style={{ fontSize: '1.2rem', color: 'var(--green-800)' }}>
                       ~RM {budgetSummary.expected.toLocaleString()}
@@ -743,9 +749,18 @@ export default function TripPlanner({ onBack, t, isDark }) {
                   </div>
 
                   <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap', marginTop: '0.5rem', fontSize: '0.78rem' }}>
-                    <span>🏨 Stays: <strong>~RM {budgetSummary.byCategory.accommodation.toLocaleString()}</strong></span>
-                    <span>🍜 Food: <strong>~RM {budgetSummary.byCategory.food.toLocaleString()}</strong></span>
-                    <span>🏛️ Things to Do: <strong>~RM {budgetSummary.byCategory.heritage.toLocaleString()}</strong></span>
+                    <span>
+                      🏨 {t.budgetStays || 'Stays:'}{' '}
+                      <strong>~RM {budgetSummary.byCategory.accommodation.toLocaleString()}</strong>
+                    </span>
+                    <span>
+                      🍜 {t.budgetFood || 'Food:'}{' '}
+                      <strong>~RM {budgetSummary.byCategory.food.toLocaleString()}</strong>
+                    </span>
+                    <span>
+                      🏛️ {t.budgetThingsToDo || 'Things to Do:'}{' '}
+                      <strong>~RM {budgetSummary.byCategory.heritage.toLocaleString()}</strong>
+                    </span>
                   </div>
                 </div>
 
@@ -790,7 +805,7 @@ export default function TripPlanner({ onBack, t, isDark }) {
                   </ul>
                 ) : (
                   <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
-                    Select places above to predict per-spot and total trip costs in MYR.
+                    {t.budgetHelper || 'Select places above to predict per-spot and total trip costs in MYR.'}
                   </p>
                 )}
               </div>
