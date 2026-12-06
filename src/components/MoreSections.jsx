@@ -32,7 +32,6 @@ const TXT = {
     bestDesc: 'Muar is warm all year (about 24–33°C). The drier months, roughly March to September, are best for walking tours. Expect more rain from November to January.',
     note: 'Distances and times are approximate and vary with traffic.',
     faqTitle: 'Frequently Asked Questions', galTitle: 'Photo Gallery',
-    folderAll: 'All Folders',
     folderStay: 'Accommodation',
     folderFood: 'Restaurants',
     folderHeritage: 'Heritage',
@@ -73,7 +72,6 @@ const TXT = {
     bestDesc: 'Muar panas sepanjang tahun (sekitar 24–33°C). Bulan yang lebih kering, kira-kira Mac hingga September, sesuai untuk berjalan. Jangkakan lebih banyak hujan dari November hingga Januari.',
     note: 'Jarak dan masa adalah anggaran dan bergantung pada trafik.',
     faqTitle: 'Soalan Lazim', galTitle: 'Galeri Foto',
-    folderAll: 'Semua Folder',
     folderStay: 'Penginapan',
     folderFood: 'Restoran',
     folderHeritage: 'Warisan',
@@ -224,28 +222,28 @@ const EVENTS = {
       name: 'Tahun Baru Cina',
       when: 'Jan – Feb',
       desc: 'Tanglung, jamuan reunion keluarga dan tarian singa di sekitar bandar.',
-      images: ['/cny1.jpg', '/cny2.jpg', '/cny3.jpg'],
+      images: ['/cny2.jpg', '/cny.jpg', '/cny3.jpg'],
     },
     {
       icon: '🌙',
       name: 'Hari Raya Aidilfitri',
       when: 'Selepas Ramadan',
       desc: 'Bazar Ramadan dan rumah terbuka dengan hidangan Melayu tradisional.',
-      images: ['/eid1.jpg', '/eid2.jpg', '/eid3.jpg'],
+      images: ['/eid.jpg', '/eid2.jpg', '/eid3.jpg'],
     },
     {
       icon: '🪔',
       name: 'Deepavali',
       when: 'Okt – Nov',
       desc: 'Pesta cahaya dengan rumah berhias dan sambutan di kuil.',
-      images: ['/deep1.jpg', '/deep2.jpg', '/deep3.jpg'],
+      images: ['/deep.jpg', '/deep2.jpg', '/deep3.jpg'],
     },
     {
       icon: '🎆',
       name: 'Merdeka & Acara Tempatan',
       when: 'Ogos – Sep',
       desc: 'Perarakan dan acara komuniti di tepi Sungai Muar. Semak senarai tempatan.',
-      images: ['/merdeka1.jpg', '/merdeka2.jpg', '/merdeka3.jpg'],
+      images: ['/merdeka.jpg', '/merdeka2.jpg', '/merdeka3.jpg'],
     },
   ],
 };
@@ -390,59 +388,67 @@ export function FaqGalleryNewsletter({ onOpen, lang = 'en' }) {
   const ev = EVENTS[lang] || EVENTS.en;
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState('idle'); // idle | sending | done | error
-  const [activeFolder, setActiveFolder] = useState('all');
+  const [expandedCategory, setExpandedCategory] = useState(null);
   const [previewPhoto, setPreviewPhoto] = useState(null);
 
-  const folders = {
-    accommodation: allPlaces
-      .map((p) => ({
-        id: `stay-${p.id}`,
-        name: p.name,
-        image: normalizePlaceImage(p.image),
-        folder: 'accommodation',
-        place: p,
-      }))
-      .filter((item) => item.place.category === 'accommodation' && item.image),
-    food: allPlaces
-      .map((p) => ({
-        id: `food-${p.id}`,
-        name: p.name,
-        image: normalizePlaceImage(p.image),
-        folder: 'food',
-        place: p,
-      }))
-      .filter((item) => item.place.category === 'food' && item.image),
-    heritage: allPlaces
-      .map((p) => ({
-        id: `heritage-${p.id}`,
-        name: p.name,
-        image: normalizePlaceImage(p.image),
-        folder: 'heritage',
-        place: p,
-      }))
-      .filter((item) => item.place.category === 'heritage' && item.image),
-    festivals: ev.flatMap((festival, fIdx) =>
-      (festival.images || [])
-        .filter((src) => typeof src === 'string' && src.trim())
-        .map((src, iIdx) => ({
-          id: `fest-${fIdx}-${iIdx}`,
-          name: `${festival.name} (${festival.when})`,
-          image: src,
-          folder: 'festivals',
-          place: null,
+  const categoryConfigs = [
+    {
+      key: 'accommodation',
+      icon: '🏨',
+      label: x.folderStay,
+      items: allPlaces
+        .map((p) => ({
+          id: `stay-${p.id}`,
+          name: p.name,
+          image: normalizePlaceImage(p.image),
+          place: p,
         }))
-    ),
-  };
-
-  const folderTabs = [
-    { key: 'accommodation', icon: '🏨', label: x.folderStay, count: folders.accommodation.length },
-    { key: 'food', icon: '🍜', label: x.folderFood, count: folders.food.length },
-    { key: 'heritage', icon: '🏛️', label: x.folderHeritage, count: folders.heritage.length },
-    { key: 'festivals', icon: '🎉', label: x.folderFestivals, count: folders.festivals.length },
+        .filter((item) => item.place.category === 'accommodation' && item.image),
+    },
+    {
+      key: 'food',
+      icon: '🍜',
+      label: x.folderFood,
+      items: allPlaces
+        .map((p) => ({
+          id: `food-${p.id}`,
+          name: p.name,
+          image: normalizePlaceImage(p.image),
+          place: p,
+        }))
+        .filter((item) => item.place.category === 'food' && item.image),
+    },
+    {
+      key: 'heritage',
+      icon: '🏛️',
+      label: x.folderHeritage,
+      items: allPlaces
+        .map((p) => ({
+          id: `heritage-${p.id}`,
+          name: p.name,
+          image: normalizePlaceImage(p.image),
+          place: p,
+        }))
+        .filter((item) => item.place.category === 'heritage' && item.image),
+    },
+    {
+      key: 'festivals',
+      icon: '🎉',
+      label: x.folderFestivals,
+      items: ev.flatMap((festival, fIdx) =>
+        (festival.images || [])
+          .filter((src) => typeof src === 'string' && src.trim())
+          .map((src, iIdx) => ({
+            id: `fest-${fIdx}-${iIdx}`,
+            name: `${festival.name} (${festival.when})`,
+            image: src,
+            place: null,
+          }))
+      ),
+    },
   ];
 
-  const visiblePhotos =
-    activeFolder === 'all' ? Object.values(folders).flat() : folders[activeFolder] || [];
+  const activeCategoryObj = categoryConfigs.find((c) => c.key === expandedCategory) || null;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -487,123 +493,93 @@ export function FaqGalleryNewsletter({ onOpen, lang = 'en' }) {
           <h2 className="section-title">{x.galTitle}</h2>
         </div>
 
-        <div
-          role="tablist"
-          aria-label={x.galTitle}
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            gap: '0.6rem',
-            flexWrap: 'wrap',
-            marginBottom: '1.5rem',
-          }}
-        >
-          {folderTabs.map((tab) => {
-            const isSelected = activeFolder === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => setActiveFolder(tab.key)}
-                className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-outline'}`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  borderRadius: '999px',
-                  padding: '0.45rem 0.95rem',
-                }}
-              >
-                <span>{tab.icon}</span>
-                <span>{tab.label}</span>
-                <span style={{ opacity: 0.8, fontSize: '0.78rem' }}>({tab.count})</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {activeFolder === 'all' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-            {folderTabs
-              .filter((tab) => tab.key !== 'all')
-              .map((group) => {
-                const items = folders[group.key] || [];
-                return (
-                  <div key={group.key} className="glass-panel" style={{ padding: '1.25rem' }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: '1rem',
-                        paddingBottom: '0.5rem',
-                        borderBottom: '1px solid rgba(11, 59, 36, 0.12)',
-                      }}
-                    >
-                      <h3
-                        style={{
-                          margin: 0,
-                          fontSize: '1.05rem',
-                          color: 'var(--green-800)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.5rem',
-                        }}
-                      >
-                        <span>{group.icon}</span>
-                        <span>{group.label}</span>
-                      </h3>
-                      <span style={{ fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
-                        {items.length} {x.photosLabel}
-                      </span>
-                    </div>
-
-                    <div className="gallery">
-                      {items.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className="gallery-item"
-                          onClick={() => {
-                            if (item.place && onOpen) {
-                              onOpen(item.place);
-                            } else {
-                              setPreviewPhoto(item);
-                            }
-                          }}
-                          aria-label={item.name}
-                        >
-                          <img src={item.image} alt={item.name} loading="lazy" />
-                          <span>{item.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
+        {/* Default state: 1 preview picture per category */}
+        {!activeCategoryObj ? (
+          <div className="gallery">
+            {categoryConfigs.map((cat) => {
+              const cover = cat.items[0];
+              if (!cover) return null;
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  className="gallery-item"
+                  onClick={() => setExpandedCategory(cat.key)}
+                  aria-label={`${cat.label} (${cat.items.length} ${x.photosLabel})`}
+                >
+                  <img src={cover.image} alt={cat.label} loading="lazy" />
+                  <span>
+                    {cat.icon} {cat.label} · {cat.items.length} {x.photosLabel}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         ) : (
-          <div className="gallery">
-            {visiblePhotos.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="gallery-item"
-                onClick={() => {
-                  if (item.place && onOpen) {
-                    onOpen(item.place);
-                  } else {
-                    setPreviewPhoto(item);
-                  }
-                }}
-                aria-label={item.name}
-              >
-                <img src={item.image} alt={item.name} loading="lazy" />
-                <span>{item.name}</span>
-              </button>
-            ))}
+          /* Expanded state: arrow button to go back + all photos of the clicked category */
+          <div className="glass-panel" style={{ padding: '1.25rem' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+                marginBottom: '1rem',
+                paddingBottom: '0.6rem',
+                borderBottom: '1px solid rgba(11, 59, 36, 0.12)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setExpandedCategory(null)}
+                  aria-label="Back"
+                  style={{ padding: '0.3rem 0.65rem', fontSize: '1rem', lineHeight: 1 }}
+                >
+                  ←
+                </button>
+                <h3
+                  style={{
+                    margin: 0,
+                    fontSize: '1.1rem',
+                    color: 'var(--green-800)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <span>{activeCategoryObj.icon}</span>
+                  <span>{activeCategoryObj.label}</span>
+                </h3>
+              </div>
+
+              <span style={{ fontSize: '0.82rem', color: 'var(--ink-soft)' }}>
+                {activeCategoryObj.items.length} {x.photosLabel}
+              </span>
+            </div>
+
+            <div className="gallery">
+              {activeCategoryObj.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="gallery-item"
+                  onClick={() => {
+                    if (item.place && onOpen) {
+                      onOpen(item.place);
+                    } else {
+                      setPreviewPhoto(item);
+                    }
+                  }}
+                  aria-label={item.name}
+                >
+                  <img src={item.image} alt={item.name} loading="lazy" />
+                  <span>{item.name}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
