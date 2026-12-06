@@ -1,8 +1,20 @@
 import { useState } from 'react';
 
 const TXT = {
-  en: { sub: "Royal Town of Johor", search: 'Search food, places, hotels…', contact: 'Contact Us', back: '← Back' },
-  my: { sub: 'Bandar Diraja Johor', search: 'Cari makanan, tempat, hotel…', contact: 'Hubungi Kami', back: '← Kembali' },
+  en: {
+    sub: 'Royal Town of Johor',
+    search: 'Search food, places, hotels…',
+    contact: 'Contact Us',
+    back: '← Back',
+    telegram: 'Open Muar Guide Telegram Bot (@MuarGuideBot)',
+  },
+  my: {
+    sub: 'Bandar Diraja Johor',
+    search: 'Cari makanan, tempat, hotel…',
+    contact: 'Hubungi Kami',
+    back: '← Kembali',
+    telegram: 'Buka Bot Telegram Muar Guide (@MuarGuideBot)',
+  },
 };
 
 export default function Navbar({
@@ -63,17 +75,50 @@ export default function Navbar({
           </span>
         </a>
 
-        {/* Search */}
-        <form className="nav-search" onSubmit={submit} role="search">
-          <span aria-hidden="true">🔍</span>
-          <input
-            type="text"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={x.search}
-            aria-label="Search"
-          />
-        </form>
+        {/* Search + Telegram Bot Link */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 auto', maxWidth: '480px' }}>
+          <form className="nav-search" onSubmit={submit} role="search" style={{ flex: 1, margin: 0 }}>
+            <span aria-hidden="true">🔍</span>
+            <input
+              type="text"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={x.search}
+              aria-label="Search"
+            />
+          </form>
+
+          <a
+            href="https://t.me/MuarGuideBot"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={x.telegram}
+            title={x.telegram}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '38px',
+              height: '38px',
+              borderRadius: '50%',
+              background: '#229ED9',
+              color: '#ffffff',
+              flexShrink: 0,
+              textDecoration: 'none',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
+            }}
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
+            </svg>
+          </a>
+        </div>
 
         {/* Controls */}
         <div className="nav-controls">
